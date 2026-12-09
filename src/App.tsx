@@ -2,6 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
 import QuickPanel from "./components/QuickPanel";
 import AnalyticsView from "./features/analytics/AnalyticsView";
+import { createReadableFloor } from "./lib/backdrop";
 import {
   type Appearance,
   applyTheme,
@@ -107,8 +108,8 @@ export default function App() {
     }
   }
 
+  const floor = createReadableFloor(themeId, appearance); // applies the theme; lowest readable opacity
   onMount(() => {
-    applyTheme(getThemeById(themeId()), appearance());
     // Rust shows the panel at startup, or keeps it in the tray on a login start;
     // QuickPanel's fitPanelHeight parks it bottom-right once it has a size.
 
@@ -166,13 +167,13 @@ export default function App() {
 
   function handleThemeChange(nextId: string) {
     setThemeId(nextId);
-    applyTheme(getThemeById(nextId), appearance());
+    applyTheme(getThemeById(nextId), appearance(), floor());
   }
 
   function handleAppearanceChange(next: Appearance) {
     setAppearance(next);
     storeAppearance(next);
-    applyTheme(getThemeById(themeId()), next);
+    applyTheme(getThemeById(themeId()), next, floor());
   }
 
   async function openAnalytics() {

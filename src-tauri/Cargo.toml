@@ -52,6 +52,8 @@ libc = "0.2"
 gtk = "0.19"
 # Asks the session bus whether a tray host is running (already in the tree).
 zbus = "5"
+# Reads the desktop around the panel for readable translucency on X11 sessions (already in the tree).
+x11rb = "0.13"
 keyring = { version = "3.6", default-features = false, features = ["sync-secret-service", "crypto-rust"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
