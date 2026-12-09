@@ -40,6 +40,7 @@
 Coding tools sell you a plan with limits: a 5-hour session, a weekly cap, per-model pools, credits. Tokai keeps all of them in one small panel, so you can use what you pay for without hitting a wall mid-task.
 
 - **See every limit at a glance:** how much is used, when it resets, and whether you are ahead of an even pace.
+- **Know which tool to use first:** the panel names the tool whose limit resets soonest with room left, so nothing you pay for resets unused.
 - **Know where your tokens go:** tokens by day, model and tool, read from each tool's own records.
 - **Watch the burn live:** your rate against the sustainable pace, a projection of when you run out, and which sessions and subagents are using it.
 - **Find what wastes tokens:** Checkup compares your Claude Code and Codex settings with sensible targets, ranks the habits that cost the most over 30 days, and can fix the settings for you, after a backup.
@@ -80,6 +81,7 @@ The **[guide](https://rsaz.github.io/tokai/docs/)** explains every screen, every
 
 A compact panel at the corner of your screen with one card per tool: every limit on one line (bar, percent, reset time), the plan you are on, banked limit resets and when they expire.
 
+- **Use … first.** With two or more tools, a line above the cards names the one to spend first: its weekly limit (monthly on Cursor) resets soonest with room left, at the pace it has averaged so far. Its card is marked **Use first**; click the line for **Analytics → Limits**. Tools on pace to run out, at 100% now or failing to refresh are never suggested.
 - **Tabs only for what you use.** All, plus one tab per tool you have. With many tools, the unselected tabs shrink to their logo.
 - **Opens instantly.** It shows the last figures while it refreshes, then updates them. Refresh every 1, 2, 5, 10 or 30 minutes, or on demand.
 - **Pin** keeps it above other windows; unpinned, it tucks away when you click elsewhere.
@@ -164,7 +166,7 @@ Ten themes (Tokyo Night, Catppuccin Mocha, Dracula, Nord, One Dark, Gruvbox Dark
 
 **Keep text readable** (on by default) raises a translucent window's opacity just enough that text keeps its contrast. On a Linux X11 session it follows the desktop around the panel; on Wayland, macOS and Windows it uses a minimum that reads on any background. Turn it off to use exactly the opacity you set.
 
-**Settings → Layout** picks the view Tokai opens on (any panel tab or Analytics view) and where each Analytics card sits: in which view, above, beside or below the others, in any order. Both are saved on this computer.
+**Settings → Layout** picks the view Tokai opens on (any panel tab or Analytics view), turns the **Use … first** line on or off and can sort the All tab by it (tabs keep their order), and sets where each Analytics card sits: in which view, above, beside or below the others, in any order. All of it is saved on this computer.
 
 ## Supported tools
 
@@ -252,7 +254,7 @@ On Linux the app runs through XWayland by default (`GDK_BACKEND=x11,wayland`, un
 `npm run dev`, then open `http://localhost:5199`. The preview renders the whole UI with sample data, never real accounts. Query options:
 
 - `?view=analytics`, with `&section=live|models|limits` or `&tab=checkup|sources|settings`
-- `?mock=core|codex|error|none` for other setups (`core` is Claude Code, Codex and Cursor)
+- `?mock=core|codex|error|none|usefirst` for other setups (`core` is Claude Code, Codex and Cursor; `usefirst` leaves room on Codex and Antigravity so the **Use … first** line shows)
 - `?firstRun` replays a first launch, tool by tool
 
 ## Tests
