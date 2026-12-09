@@ -95,7 +95,7 @@ export async function setTrayStatus(tooltip: string, warn: boolean): Promise<voi
   await call("set_tray_status", { tooltip, warn });
 }
 
-/** Grow/shrink the panel window to match content, then re-snap bottom-right. */
+/** Grow/shrink the panel window to match content: parked bottom-right, or where the user dragged it. */
 export async function fitPanelHeight(contentHeight: number): Promise<void> {
   const height = Math.ceil(contentHeight);
   if (!(height > 0)) return;

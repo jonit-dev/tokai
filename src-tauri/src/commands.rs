@@ -60,7 +60,8 @@ pub(crate) fn enter_analytics_mode(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub(crate) fn cancel_panel_snap() {
-    window::cancel_panel_snap();
+    // Called by the panel when the user starts dragging it.
+    window::panel_dragged();
 }
 
 #[tauri::command]
