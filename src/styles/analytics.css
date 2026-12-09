@@ -172,10 +172,9 @@
 
 .analytics__title {
   margin: 0;
-  font-family: var(--tokai-display);
-  font-size: 30px;
-  font-weight: 550;
-  letter-spacing: -0.035em;
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
 }
 
 .analytics__subtitle {

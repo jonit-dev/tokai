@@ -24,8 +24,8 @@
   --tokai-inset: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   --tokai-radius: 16px;
   --tokai-radius-sm: 10px;
-  --tokai-font: "Inter", "Source Sans 3", "Segoe UI", "Noto Sans", sans-serif;
-  --tokai-display: "Fraunces", "Iowan Old Style", "Palatino Linotype", serif;
+  /* One family for the brand, headings and text: Inter, bundled (src/index.tsx). */
+  --tokai-font: "Inter Variable", "Inter", "Segoe UI", "Noto Sans", sans-serif;
   --tokai-mono: "IBM Plex Mono", "JetBrains Mono", "Cascadia Code", monospace;
 }
 
