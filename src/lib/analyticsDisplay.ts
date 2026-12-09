@@ -44,6 +44,9 @@ async function setZoom(zoom: number): Promise<void> {
   await applyZoom(zoom);
 }
 
+/** Zoom keys: the change each makes, or `null` to reset. */
+const ZOOM_KEYS: Record<string, number | null> = { "=": STEP, "+": STEP, "-": -STEP, _: -STEP, "0": null };
+
 /** While Analytics shows: Ctrl/Cmd + and - zoom, Ctrl/Cmd 0 resets, F11 toggles full screen. */
 export function bindAnalyticsKeys(): () => void {
   const onKey = (e: KeyboardEvent) => {
@@ -52,15 +55,10 @@ export function bindAnalyticsKeys(): () => void {
       void toggleAnalyticsFullscreen();
       return;
     }
-    if (!(e.ctrlKey || e.metaKey)) return;
-    const step = e.key === "=" || e.key === "+" ? STEP : e.key === "-" || e.key === "_" ? -STEP : 0;
-    if (step !== 0) {
-      e.preventDefault();
-      void setZoom(clampZoom(storedZoom() + step));
-    } else if (e.key === "0") {
-      e.preventDefault();
-      void setZoom(1);
-    }
+    if (!(e.ctrlKey || e.metaKey) || !(e.key in ZOOM_KEYS)) return;
+    e.preventDefault();
+    const step = ZOOM_KEYS[e.key];
+    void setZoom(step === null ? 1 : clampZoom(storedZoom() + step));
   };
   window.addEventListener("keydown", onKey);
   return () => window.removeEventListener("keydown", onKey);

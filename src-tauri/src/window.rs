@@ -5,11 +5,14 @@ use tauri::{AppHandle, LogicalSize, Manager, WebviewWindow};
 
 mod place;
 mod rules;
+mod shape;
 
 use place::{cancel_panel_snap, drag_anchor, panel_parked, schedule_reposition, PANEL_MOVED};
 pub(crate) use place::{panel_dragged, position_bottom_right};
 use place::{position_center_monitor, CANCEL_PANEL_SNAP};
 use rules::{focus_action, panel_mode_height, show_route, FocusAction, Place, ShowRoute};
+use shape::clear_shape;
+pub(crate) use shape::{set_panel_shape, set_window_opacity};
 
 const MARGIN_LOGICAL: f64 = 16.0;
 const PANEL_WIDTH: f64 = 384.0;
@@ -329,91 +332,14 @@ pub(crate) fn enter_analytics_mode(app: &AppHandle) -> tauri::Result<()> {
     let _ = window.set_skip_taskbar(false);
     window.set_always_on_top(false)?;
     window.set_resizable(true)?;
-    let _ = window.set_min_size(Some(LogicalSize::new(ANALYTICS_MIN_WIDTH, ANALYTICS_MIN_HEIGHT)));
+    let _ = window.set_min_size(Some(LogicalSize::new(
+        ANALYTICS_MIN_WIDTH,
+        ANALYTICS_MIN_HEIGHT,
+    )));
     let _ = window.set_max_size(None::<LogicalSize<f64>>);
     window.set_size(LogicalSize::new(ANALYTICS_WIDTH, ANALYTICS_HEIGHT))?;
     present_window(&window);
     let _ = position_center_monitor(&window);
     schedule_reposition(window, Place::Analytics);
-    Ok(())
-}
-
-/// Linux: shape the opaque panel window to the panel's rounded rectangle, so it
-/// has round outside corners instead of square ones. A transparent WebKitGTK
-/// window would do this with CSS but does not repaint reliably; an X11 shape
-/// needs no transparency. Ignored under native Wayland. macOS and Windows use
-/// transparent windows, so CSS already rounds them.
-pub(crate) fn set_panel_shape(
-    app: &AppHandle,
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-    radius: f64,
-) -> tauri::Result<()> {
-    let Some(window) = app.get_webview_window("main") else {
-        return Ok(());
-    };
-    // Only the compact panel is shaped; Analytics is a normal window.
-    if in_analytics() {
-        return Ok(());
-    }
-    #[cfg(target_os = "linux")]
-    {
-        use gtk::cairo::{RectangleInt, Region};
-        use gtk::prelude::WidgetExt;
-        let rects: Vec<RectangleInt> = rules::rounded_rect_rows(
-            x.round() as i32,
-            y.round() as i32,
-            width.round() as i32,
-            height.round() as i32,
-            radius.round() as i32,
-        )
-        .into_iter()
-        .map(|(x, y, w, h)| RectangleInt::new(x, y, w, h))
-        .collect();
-        if rects.is_empty() {
-            return Ok(());
-        }
-        if let Ok(gtk_window) = window.gtk_window() {
-            gtk_window.shape_combine_region(Some(&Region::create_rectangles(&rects)));
-        }
-    }
-    #[cfg(not(target_os = "linux"))]
-    let _ = (&window, x, y, width, height, radius);
-    Ok(())
-}
-
-fn clear_shape(window: &WebviewWindow) {
-    #[cfg(target_os = "linux")]
-    {
-        use gtk::prelude::WidgetExt;
-        if let Ok(gtk_window) = window.gtk_window() {
-            gtk_window.shape_combine_region(None);
-        }
-    }
-    #[cfg(not(target_os = "linux"))]
-    let _ = window;
-}
-
-/// Whole-window opacity for the translucency setting on Linux. A transparent
-/// WebKitGTK window does not repaint reliably, so Linux keeps an opaque window
-/// and asks the window manager to blend all of it (`_NET_WM_WINDOW_OPACITY`,
-/// honored by KWin and Mutter). macOS and Windows use a transparent window
-/// with see-through CSS backgrounds instead, so this does nothing there.
-pub(crate) fn set_window_opacity(app: &AppHandle, opacity: f64) -> tauri::Result<()> {
-    let Some(window) = app.get_webview_window("main") else {
-        return Ok(());
-    };
-    let opacity = opacity.clamp(0.3, 1.0);
-    #[cfg(target_os = "linux")]
-    {
-        use gtk::prelude::WidgetExt;
-        if let Ok(gtk_window) = window.gtk_window() {
-            gtk_window.set_opacity(opacity);
-        }
-    }
-    #[cfg(not(target_os = "linux"))]
-    let _ = (&window, opacity);
     Ok(())
 }

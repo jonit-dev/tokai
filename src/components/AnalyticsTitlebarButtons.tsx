@@ -25,7 +25,13 @@ function RestoreIcon() {
   return (
     <svg viewBox="0 0 12 12" aria-hidden="true">
       <path d="M4 3.25h5v5H4V3.25Z" stroke="currentColor" stroke-width="1.05" fill="none" stroke-linejoin="round" />
-      <path d="M3 5.25V8a1 1 0 0 0 1 1h3" stroke="currentColor" stroke-width="1.05" fill="none" stroke-linecap="round" />
+      <path
+        d="M3 5.25V8a1 1 0 0 0 1 1h3"
+        stroke="currentColor"
+        stroke-width="1.05"
+        fill="none"
+        stroke-linecap="round"
+      />
     </svg>
   );
 }
@@ -44,7 +50,10 @@ export default function AnalyticsTitlebarButtons(props: { onBackToPanel: () => v
   });
 
   const minimize = () => {
-    if (isTauri()) void getCurrentWindow().minimize().catch(() => undefined);
+    if (isTauri())
+      void getCurrentWindow()
+        .minimize()
+        .catch(() => undefined);
   };
   const toggleMaximize = () => void toggleAnalyticsMaximize().then(setMaximized);
 
