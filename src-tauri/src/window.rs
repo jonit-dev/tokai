@@ -1,22 +1,21 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, WebviewWindow};
+use tauri::{AppHandle, LogicalSize, Manager, WebviewWindow};
 
+mod place;
 mod rules;
 
-use rules::{
-    bottom_right_target, focus_action, panel_mode_height, show_route, FocusAction, ShowRoute,
-};
+use place::{cancel_panel_snap, drag_anchor, panel_parked, schedule_reposition, PANEL_MOVED};
+pub(crate) use place::{panel_dragged, position_bottom_right};
+use place::{position_center_monitor, CANCEL_PANEL_SNAP};
+use rules::{focus_action, panel_mode_height, show_route, FocusAction, Place, ShowRoute};
 
 const MARGIN_LOGICAL: f64 = 16.0;
 const PANEL_WIDTH: f64 = 384.0;
 const PANEL_HEIGHT: f64 = 640.0;
 const ANALYTICS_WIDTH: f64 = 1120.0;
 const ANALYTICS_HEIGHT: f64 = 760.0;
-
-/// Cancels in-flight delayed panel snaps so a user drag is not yanked back.
-static CANCEL_PANEL_SNAP: AtomicBool = AtomicBool::new(false);
 
 /// Our own dismissed flag. GTK/Tauri `is_minimized` / `is_visible` lie on GNOME
 /// (minimized windows still report visible + not minimized), which trapped toggle
@@ -37,9 +36,6 @@ static PANEL_PINNED: AtomicBool = AtomicBool::new(false);
 /// Ignore focus-loss auto-hide until this unix-ms (map/show can flicker focus).
 static IGNORE_BLUR_UNTIL_MS: AtomicU64 = AtomicU64::new(0);
 
-/// Bumps so older delayed-snap threads exit when a newer fit/show schedules.
-static PANEL_SNAP_GEN: AtomicU64 = AtomicU64::new(0);
-
 /// Last height `fit_panel_height` applied (f64 bits; 0 = none yet).
 static LAST_FIT_HEIGHT: AtomicU64 = AtomicU64::new(0);
 
@@ -52,99 +48,6 @@ fn now_unix_ms() -> u64 {
 
 fn arm_blur_grace(ms: u64) {
     IGNORE_BLUR_UNTIL_MS.store(now_unix_ms().saturating_add(ms), Ordering::SeqCst);
-}
-
-fn primary_monitor(window: &WebviewWindow) -> tauri::Result<tauri::Monitor> {
-    window
-        .primary_monitor()?
-        .or(window.current_monitor()?)
-        .ok_or_else(|| tauri::Error::WindowNotFound)
-}
-
-/// Place the window at the bottom-right of the primary (main) monitor.
-pub(crate) fn position_bottom_right(window: &WebviewWindow) -> tauri::Result<()> {
-    let monitor = primary_monitor(window)?;
-    let origin = monitor.position();
-    let screen = monitor.size();
-    let scale = monitor.scale_factor();
-    let win = window.outer_size()?;
-    let win_scale = window.scale_factor().unwrap_or(scale);
-
-    let Some((x, y)) = bottom_right_target(
-        (origin.x, origin.y),
-        (screen.width, screen.height),
-        scale,
-        (win.width, win.height),
-        win_scale,
-    ) else {
-        let (w, h) = (win.width, win.height);
-        log!("[tokai] panel position skipped: unstable size {w}x{h} at scale {win_scale:.2}");
-        return Err(tauri::Error::WindowNotFound);
-    };
-    log!(
-        "[tokai] panel bottom-right monitor=({},{}) screen={}x{} win={}x{} -> ({x},{y}) scale={scale:.2}",
-        origin.x, origin.y, screen.width, screen.height, win.width, win.height
-    );
-    window.set_position(PhysicalPosition::new(x, y))?;
-    Ok(())
-}
-
-fn position_center_monitor(window: &WebviewWindow) -> tauri::Result<()> {
-    let monitor = primary_monitor(window)?;
-    let origin = monitor.position();
-    let screen = monitor.size();
-    let win = window.outer_size()?;
-
-    if win.width == 0 || win.height == 0 {
-        return Err(tauri::Error::WindowNotFound);
-    }
-
-    let x = origin.x + (screen.width as i32 - win.width as i32) / 2;
-    let y = origin.y + (screen.height as i32 - win.height as i32) / 2;
-    let (ox, oy) = (origin.x, origin.y);
-    log!("[tokai] analytics center monitor=({ox},{oy}) -> ({x},{y})");
-    window.set_position(PhysicalPosition::new(x, y))?;
-    Ok(())
-}
-
-/// Re-applies a placement a few times while the window manager settles. A
-/// user drag (`cancel_panel_snap`) or a newer placement stops it, so a moved
-/// panel or Analytics window stays where the user put it.
-fn schedule_reposition(window: WebviewWindow, kind: &'static str) {
-    CANCEL_PANEL_SNAP.store(false, Ordering::SeqCst);
-    let gen = PANEL_SNAP_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    let superseded = move || {
-        CANCEL_PANEL_SNAP.load(Ordering::SeqCst) || PANEL_SNAP_GEN.load(Ordering::SeqCst) != gen
-    };
-
-    std::thread::spawn(move || {
-        for delay_ms in [80_u64, 200, 450] {
-            std::thread::sleep(Duration::from_millis(delay_ms));
-            if superseded() {
-                log!("[tokai] delayed {kind} position cancelled");
-                return;
-            }
-            let win = window.clone();
-            let _ = window.run_on_main_thread(move || {
-                if superseded() {
-                    return;
-                }
-                let result = if kind == "panel" {
-                    position_bottom_right(&win)
-                } else {
-                    position_center_monitor(&win)
-                };
-                if let Err(err) = result {
-                    log!("[tokai] delayed {kind} position skipped: {err}");
-                }
-            });
-        }
-    });
-}
-
-/// Stop delayed placements; call when the user starts dragging the window.
-pub(crate) fn cancel_panel_snap() {
-    CANCEL_PANEL_SNAP.store(true, Ordering::SeqCst);
 }
 
 fn present_window(window: &WebviewWindow) {
@@ -217,8 +120,9 @@ pub(crate) fn show_panel(app: &AppHandle) -> tauri::Result<()> {
     CANCEL_PANEL_SNAP.store(false, Ordering::SeqCst);
     present_window(&window);
     arm_blur_grace(450);
+    panel_parked();
     let _ = position_bottom_right(&window);
-    schedule_reposition(window, "panel");
+    schedule_reposition(window, Place::Panel);
     log!("[tokai] show_panel");
     Ok(())
 }
@@ -291,6 +195,7 @@ pub(crate) fn enter_panel_mode(app: &AppHandle) -> tauri::Result<()> {
     }
     window.set_size(LogicalSize::new(PANEL_WIDTH, height))?;
     apply_pin_top(&window);
+    panel_parked();
     let _ = position_bottom_right(&window);
     Ok(())
 }
@@ -358,16 +263,17 @@ pub(crate) fn fit_panel_height(app: &AppHandle, height: f64) -> tauri::Result<()
     let Some(window) = app.get_webview_window("main") else {
         return Ok(());
     };
+    let clamped = height.clamp(380.0, 900.0);
+    // Kept even in Analytics: Back to panel returns to this height.
+    LAST_FIT_HEIGHT.store(clamped.to_bits(), Ordering::SeqCst);
     if in_analytics() {
         return Ok(());
     }
-
-    let clamped = height.clamp(380.0, 900.0);
-    LAST_FIT_HEIGHT.store(clamped.to_bits(), Ordering::SeqCst);
     log!("[tokai] fit_panel_height -> {clamped:.0}");
-
-    let pos_before = window.outer_position()?;
-    let size_before = window.outer_size()?;
+    let keep = PANEL_MOVED
+        .load(Ordering::SeqCst)
+        .then(|| drag_anchor(&window))
+        .flatten();
 
     // GTK ignores set_size while resizable=false on some builds; flip briefly.
     let _ = window.set_resizable(true);
@@ -387,20 +293,15 @@ pub(crate) fn fit_panel_height(app: &AppHandle, height: f64) -> tauri::Result<()
     }
 
     let _ = window.set_resizable(false);
-    let size_after = window.outer_size()?;
-    // GTK and some WMs resize from the top-left; keep the bottom edge fixed so
-    // tab changes on a secondary monitor do not yank the panel to the primary.
-    let y = rules::bottom_anchored_y(pos_before.y, size_before.height, size_after.height);
-    if y != pos_before.y {
-        window.set_position(PhysicalPosition::new(pos_before.x, y))?;
+    // GTK applies the size later, so place the window again while it settles:
+    // bottom-right, or for a dragged panel its bottom edge where the user left it.
+    match keep {
+        Some((x, bottom)) => schedule_reposition(window, Place::KeepBottom { x, bottom }),
+        None => {
+            let _ = position_bottom_right(&window);
+            schedule_reposition(window, Place::Panel);
+        }
     }
-    log!(
-        "[tokai] fit_panel_height applied outer={}x{} at ({},{})",
-        size_after.width,
-        size_after.height,
-        pos_before.x,
-        y
-    );
     Ok(())
 }
 
@@ -427,7 +328,7 @@ pub(crate) fn enter_analytics_mode(app: &AppHandle) -> tauri::Result<()> {
     window.set_size(LogicalSize::new(ANALYTICS_WIDTH, ANALYTICS_HEIGHT))?;
     present_window(&window);
     let _ = position_center_monitor(&window);
-    schedule_reposition(window, "analytics");
+    schedule_reposition(window, Place::Analytics);
     Ok(())
 }
 

@@ -53,9 +53,31 @@ pub(super) fn show_route(analytics: bool, height_px: u32, scale: f64) -> ShowRou
     }
 }
 
-/// After a height-only resize, move the window so its bottom edge stays put.
-pub(super) fn bottom_anchored_y(y: i32, old_height: u32, new_height: u32) -> i32 {
-    y + old_height as i32 - new_height as i32
+/// Where a delayed placement puts the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Place {
+    /// Bottom-right of the primary monitor (the panel's home).
+    Panel,
+    /// Centered on the primary monitor.
+    Analytics,
+    /// A dragged panel: its bottom edge at `bottom` (physical px), at `x`.
+    KeepBottom { x: i32, bottom: i32 },
+}
+
+impl Place {
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Place::Analytics => "analytics",
+            Place::Panel | Place::KeepBottom { .. } => "panel",
+        }
+    }
+}
+
+/// Top of a window of `height` whose bottom edge stays at `bottom`, kept inside
+/// the monitor (`top`, `monitor_h`): a panel that grows never leaves the screen.
+pub(super) fn kept_bottom_y(bottom: i32, height: u32, top: i32, monitor_h: u32) -> i32 {
+    let lowest = top + monitor_h as i32 - height as i32;
+    (bottom - height as i32).min(lowest).max(top)
 }
 
 /// Height for `enter_panel_mode`: the panel's last fitted height, or the 640
@@ -140,7 +162,7 @@ pub(super) fn rounded_rect_rows(
 #[cfg(test)]
 mod tests {
     use super::{
-        bottom_anchored_y, bottom_right_target, focus_action, panel_mode_height, rounded_rect_rows,
+        bottom_right_target, focus_action, kept_bottom_y, panel_mode_height, rounded_rect_rows,
         show_route, FocusAction, ShowRoute, PANEL_HEIGHT,
     };
 
@@ -208,9 +230,16 @@ mod tests {
     }
 
     #[test]
-    fn bottom_anchor_keeps_the_lower_edge_when_height_shrinks() {
-        assert_eq!(bottom_anchored_y(100, 640, 520), 220);
-        assert_eq!(bottom_anchored_y(100, 520, 640), 100 - 120);
+    fn a_dragged_panel_keeps_its_bottom_edge_and_stays_on_screen() {
+        // Shrinks and grows around the same bottom edge (y 740 on a 1080 monitor).
+        assert_eq!(kept_bottom_y(740, 520, 0, 1080), 220);
+        assert_eq!(kept_bottom_y(740, 640, 0, 1080), 100);
+        // Near the top: growing pushes the bottom down instead of the top off-screen.
+        assert_eq!(kept_bottom_y(500, 640, 0, 1080), 0);
+        // A second monitor below the first: stays inside it.
+        assert_eq!(kept_bottom_y(1180, 640, 1080, 1080), 1080);
+        // Bottom past the monitor (taskbar moved): pulled back inside.
+        assert_eq!(kept_bottom_y(1200, 640, 0, 1080), 440);
     }
 
     #[test]
