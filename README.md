@@ -93,6 +93,8 @@ A compact panel at the corner of your screen with one card per tool: every limit
 
 Open Analytics from the panel for the bigger picture, for today, 7 or 30 days, per tool or all together.
 
+Analytics is a normal window: resize it, or use the minimize, maximize and close buttons at its top right. **Ctrl/Cmd +**, **−** and **0** zoom it (kept for next time), and **F11** toggles full screen.
+
 <table>
   <tr>
     <td width="50%"><strong>Usage</strong>: tokens by day or hour, share by tool, top models, when you work, and your live limits.</td>

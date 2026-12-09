@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import AnalyticsTitlebarButtons, { BackToPanel } from "../../components/AnalyticsTitlebarButtons";
 import { ChartIcon, RefreshIcon } from "../../components/icons";
 import {
   ageText,
@@ -152,7 +153,9 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
   return (
     <div class="analytics">
       <header class="analytics__topbar" onMouseDown={dragFromBar}>
-        <div class="analytics__brand">
+        <div class="analytics__brand analytics__lead">
+          <BackToPanel onClick={props.onBackToPanel} />
+          <span class="analytics__lead-sep" aria-hidden="true" />
           <span class="analytics__brand-mark">
             <ChartIcon />
           </span>
@@ -173,9 +176,7 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
           </For>
         </nav>
 
-        <button class="analytics__back" type="button" onClick={props.onBackToPanel}>
-          Back to panel
-        </button>
+        <AnalyticsTitlebarButtons />
       </header>
 
       <div class="analytics__shell">

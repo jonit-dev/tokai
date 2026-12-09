@@ -36,6 +36,7 @@ import {
 import "./styles/tokens.css";
 import "./styles/panel.css";
 import "./styles/analytics.css";
+import "./styles/analytics-window.css";
 
 const REFRESH_INTERVAL_KEY = "tokai.refresh.ms";
 const REFRESH_OPTIONS = [
