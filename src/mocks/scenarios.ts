@@ -4,7 +4,7 @@ import { mockUsage } from "./usage";
 
 /**
  * Browser-preview snapshots for account shapes this machine may not have.
- * Open the preview with `?mock=none`, `?mock=codex`, or `?mock=error`.
+ * Open the preview with `?mock=none`, `?mock=codex`, `?mock=error`, or `?mock=usefirst`.
  * Never used inside the app.
  */
 
@@ -69,6 +69,16 @@ export function scenario(name: string | null): UsageSnapshot | null {
       return {
         ...mockUsage,
         providers: mockUsage.providers.filter((p) => ["claude", "codex", "cursor"].includes(p.source)),
+      };
+    case "usefirst":
+      // Room left on Codex and Antigravity: the All tab suggests the one that resets first.
+      return {
+        ...mockUsage,
+        providers: mockUsage.providers.map((p) =>
+          p.source === "codex" || p.source === "agy"
+            ? { ...p, limits: p.limits.map((l) => ({ ...l, usedPercent: Math.round(l.usedPercent / 4) })) }
+            : p,
+        ),
       };
     case "none":
       return withProviders(Object.values(notSetUp));

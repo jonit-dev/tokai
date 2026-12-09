@@ -4,6 +4,7 @@ import { API_SEPARATE, bottomRows, staleLabel, unavailableNote } from "../lib/us
 import { usageTone } from "../lib/usageTone";
 import { ModelMark } from "./icons";
 import ProgressBar from "./ProgressBar";
+import UseFirstHint, { createUseFirst } from "./UseFirstHint";
 
 type ProviderSource = Exclude<SourceId, "all">;
 
@@ -74,15 +75,16 @@ function providerIdentity(provider: ProviderUsage | undefined): CardIdentity {
 export default function UsageCards(props: {
   snapshot: UsageSnapshot;
   claudeIdentity: CardIdentity;
-  claudeNote: string;
   /** First launch: a welcome line while every tool is checked, then which tools were found. */
   firstRun: boolean;
   /** Set while the figures are a previous launch's: when they were saved. */
   savedAt: number | null;
   refreshFailed: boolean;
   onOpen: (source: ProviderSource) => void;
+  onOpenAnalytics: () => void;
 }) {
   const pending = () => props.snapshot.pending ?? [];
+  const useFirst = createUseFirst(props);
   const loading = () => props.snapshot.providers.length === 0 && pending().length === 0;
 
   const cards = createMemo((): Card[] =>
@@ -102,7 +104,7 @@ export default function UsageCards(props: {
             : null;
       // A provider missing from a loaded snapshot was never collected: treat it as not set up.
       const status = provider?.status ?? (provider ? "connected" : "not_set_up");
-      const reason = provider?.note?.trim() || (source === "claude" ? props.claudeNote : "");
+      const reason = provider?.note?.trim() || (source === "claude" ? props.snapshot.account.planModeNote : "");
       // A failed read that kept the last figures still says why it failed.
       const note = (limits.length || info.length) && status !== "error" ? null : unavailableNote(name, status, reason);
       return {
@@ -181,8 +183,9 @@ export default function UsageCards(props: {
             {statusLine()}
           </p>
         </Show>
+        <UseFirstHint item={useFirst().first} now={useFirst().now} onOpenAnalytics={props.onOpenAnalytics} />
         <div class={`usage-cards${moreBelow() ? " has-more" : ""}`} data-no-drag ref={watchScroll}>
-          <For each={visible()}>
+          <For each={useFirst().arrange(visible())}>
             {(source) => {
               const card = () => cardFor(source);
               return (
@@ -190,6 +193,7 @@ export default function UsageCards(props: {
                   <button
                     type="button"
                     class="usage-card__head"
+                    data-first={useFirst().first?.source === source}
                     title={`Open the ${card().name} tab`}
                     onClick={() => props.onOpen(card().source)}
                   >
@@ -230,19 +234,7 @@ export default function UsageCards(props: {
                           </div>
                         )}
                       </For>
-                      <Show when={card().api}>
-                        {(api) => (
-                          <div class="usage-line" title={api().detail}>
-                            <span class="usage-line__label">API</span>
-                            <ProgressBar
-                              usedPercent={api().used ?? 0}
-                              tone={api().used == null ? "muted" : "semantic"}
-                            />
-                            <span class="usage-line__pct">{api().used == null ? "–" : `${api().used}%`}</span>
-                            <span class="usage-line__trail">{shortApiDetail(api().detail)}</span>
-                          </div>
-                        )}
-                      </Show>
+                      <Show when={card().api}>{(api) => <ApiLine api={api()} />}</Show>
                       <Show when={card().info.length && (card().limits.length || card().api)}>
                         <div class="usage-card__divider" role="separator" />
                       </Show>
@@ -298,6 +290,18 @@ function CheckingBody(props: { name: string }) {
         <i />
         <i />
       </span>
+    </div>
+  );
+}
+
+/** The API row: a bar that fills once spend can be read. */
+function ApiLine(props: { api: NonNullable<Card["api"]> }) {
+  return (
+    <div class="usage-line" title={props.api.detail}>
+      <span class="usage-line__label">API</span>
+      <ProgressBar usedPercent={props.api.used ?? 0} tone={props.api.used == null ? "muted" : "semantic"} />
+      <span class="usage-line__pct">{props.api.used == null ? "–" : `${props.api.used}%`}</span>
+      <span class="usage-line__trail">{shortApiDetail(props.api.detail)}</span>
     </div>
   );
 }

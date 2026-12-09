@@ -583,11 +583,11 @@ export default function QuickPanel(props: QuickPanelProps) {
           <UsageCards
             snapshot={props.snapshot}
             claudeIdentity={claudeIdentity()}
-            claudeNote={props.snapshot.account.planModeNote}
             firstRun={props.firstRun}
             savedAt={props.savedAt}
             refreshFailed={props.refreshFailed}
             onOpen={openTab}
+            onOpenAnalytics={props.onOpenAnalytics}
           />
         }
       >
