@@ -48,8 +48,20 @@ export function pinnedPanelTab(): SourceId {
   return pinned.window === "panel" ? pinned.tab : "all";
 }
 
+let openOnce: AnalyticsSection | null = null;
+
+/** The next time Analytics opens, show this view once (the panel's "Use … first" line opens Limits). */
+export function openAnalyticsOn(section: AnalyticsSection): void {
+  openOnce = section;
+}
+
 /** The Analytics tab and view to open on: the pinned ones, or Usage when a panel tab is pinned. */
 export function pinnedAnalytics(): { tab: AnalyticsTab; section: AnalyticsSection } {
+  if (openOnce) {
+    const section = openOnce;
+    openOnce = null;
+    return { tab: "analytics", section };
+  }
   const pinned = resolveStartView(readStartView());
   return pinned.window === "analytics" ? pinned : { tab: "analytics", section: "usage" };
 }
@@ -232,6 +244,34 @@ export function readLayout(): Layout {
 export function storeLayout(layout: Layout): void {
   try {
     localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+  } catch {
+    // ignore quota / private mode
+  }
+}
+
+// ---- Use first (All tab) ---------------------------------------------------
+
+/** The All tab's "Use … first" line (on), and cards sorted by it (off). */
+export type UseFirstPrefs = { hint: boolean; sort: boolean };
+
+const USE_FIRST_KEY = "tokai.useFirst.v1";
+const USE_FIRST_DEFAULT: UseFirstPrefs = { hint: true, sort: false };
+
+export function readUseFirst(): UseFirstPrefs {
+  try {
+    const raw = JSON.parse(localStorage.getItem(USE_FIRST_KEY) ?? "null") as Partial<UseFirstPrefs> | null;
+    return {
+      hint: typeof raw?.hint === "boolean" ? raw.hint : USE_FIRST_DEFAULT.hint,
+      sort: typeof raw?.sort === "boolean" ? raw.sort : USE_FIRST_DEFAULT.sort,
+    };
+  } catch {
+    return { ...USE_FIRST_DEFAULT };
+  }
+}
+
+export function storeUseFirst(prefs: UseFirstPrefs): void {
+  try {
+    localStorage.setItem(USE_FIRST_KEY, JSON.stringify(prefs));
   } catch {
     // ignore quota / private mode
   }

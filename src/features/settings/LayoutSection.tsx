@@ -15,8 +15,9 @@ import {
   storeStartView,
 } from "../../lib/layout";
 import type { AnalyticsSection } from "../../lib/types";
+import UseFirstSettings from "./UseFirstSettings";
 
-/** Settings → Layout: the view Tokai opens on, and where each Analytics card sits. */
+/** Settings → Layout: the view Tokai opens on, the All tab's order, and where each Analytics card sits. */
 export default function LayoutSection(props: { layout: Layout; onLayoutChange: (next: Layout) => void }) {
   const [startView, setStartView] = createSignal<StartView>(readStartView());
   const pick = (view: StartView) => {
@@ -67,6 +68,8 @@ export default function LayoutSection(props: { layout: Layout; onLayoutChange: (
           </For>
         </select>
       </div>
+
+      <UseFirstSettings />
 
       <div class="setting setting--divided">
         <div class="setting__text">
