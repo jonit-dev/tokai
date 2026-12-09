@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { createSignal, onCleanup, onMount } from "solid-js";
 import { applyZoom, bindAnalyticsKeys, storedZoom } from "../lib/analyticsDisplay";
 import { closePanel, toggleAnalyticsMaximize, watchAnalyticsWindowState } from "../lib/windowMode";
-import { CloseIcon } from "./icons";
+import { BackIcon, CloseIcon } from "./icons";
 
 function MinimizeIcon() {
   return (
@@ -36,11 +36,21 @@ function RestoreIcon() {
   );
 }
 
+/** The top bar's left end: back to the quick panel, where "back" is looked for. */
+export function BackToPanel(props: { onClick: () => void }) {
+  return (
+    <button class="analytics__back" type="button" title="Back to the quick panel" onClick={props.onClick}>
+      <BackIcon />
+      <span>Panel</span>
+    </button>
+  );
+}
+
 /**
- * The Analytics top bar's right end: Back to panel, then minimize, maximize and
- * close. Also owns the window's zoom (Ctrl/Cmd +, -, 0) and full screen (F11).
+ * The top bar's right end: minimize, maximize and close. Also owns the window's
+ * zoom (Ctrl/Cmd +, -, 0) and full screen (F11).
  */
-export default function AnalyticsTitlebarButtons(props: { onBackToPanel: () => void }) {
+export default function AnalyticsTitlebarButtons() {
   const [maximized, setMaximized] = createSignal(false);
 
   onMount(() => {
@@ -58,33 +68,28 @@ export default function AnalyticsTitlebarButtons(props: { onBackToPanel: () => v
   const toggleMaximize = () => void toggleAnalyticsMaximize().then(setMaximized);
 
   return (
-    <div class="analytics__topbar-end">
-      <button class="analytics__back" type="button" onClick={props.onBackToPanel}>
-        Back to panel
+    <div class="analytics__caption-buttons" data-no-drag>
+      <button type="button" class="analytics__caption-btn" title="Minimize" aria-label="Minimize" onClick={minimize}>
+        <MinimizeIcon />
       </button>
-      <div class="analytics__caption-buttons" data-no-drag>
-        <button type="button" class="analytics__caption-btn" title="Minimize" aria-label="Minimize" onClick={minimize}>
-          <MinimizeIcon />
-        </button>
-        <button
-          type="button"
-          class="analytics__caption-btn"
-          title={maximized() ? "Restore" : "Maximize"}
-          aria-label={maximized() ? "Restore" : "Maximize"}
-          onClick={toggleMaximize}
-        >
-          {maximized() ? <RestoreIcon /> : <MaximizeIcon />}
-        </button>
-        <button
-          type="button"
-          class="analytics__caption-btn analytics__caption-btn--close"
-          title="Close"
-          aria-label="Close"
-          onClick={() => void closePanel()}
-        >
-          <CloseIcon />
-        </button>
-      </div>
+      <button
+        type="button"
+        class="analytics__caption-btn"
+        title={maximized() ? "Restore" : "Maximize"}
+        aria-label={maximized() ? "Restore" : "Maximize"}
+        onClick={toggleMaximize}
+      >
+        {maximized() ? <RestoreIcon /> : <MaximizeIcon />}
+      </button>
+      <button
+        type="button"
+        class="analytics__caption-btn analytics__caption-btn--close"
+        title="Close"
+        aria-label="Close"
+        onClick={() => void closePanel()}
+      >
+        <CloseIcon />
+      </button>
     </div>
   );
 }
