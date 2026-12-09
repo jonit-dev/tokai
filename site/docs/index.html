@@ -157,8 +157,8 @@
           <p>The Analytics window has four tabs at the top: <strong>Analytics</strong>, <strong>Checkup</strong>, <strong>Sources</strong> and <strong>Settings</strong>. <strong>Back to panel</strong> returns to the quick panel.</p>
           <dl class="terms">
             <div><dt>Sources</dt><dd>The left column filters every view to one tool, or <strong>All Sources</strong>.</dd></div>
-            <div><dt>Views</dt><dd><a href="#usage">Usage</a>, <a href="#live">Live</a>, <a href="#models">Models</a> and <a href="#limits">Limits</a>.</dd></div>
-            <div><dt>Range</dt><dd><strong>Today</strong>, <strong>7D</strong> (default) or <strong>30D</strong>, counted from your local midnight: 7D is today and the six days before. Live and Limits always show now, so they have no range.</dd></div>
+            <div><dt>Views</dt><dd><a href="#usage">Usage</a>, <a href="#live">Live</a>, <a href="#models">Models</a> and <a href="#limits">Limits</a>. Each card can move to another view or place in <a href="#layout">Settings → Layout</a>.</dd></div>
+            <div><dt>Range</dt><dd><strong>Today</strong>, <strong>7D</strong> (default) or <strong>30D</strong>, counted from your local midnight: 7D is today and the six days before. Live and Limits always show now, so they have no range, unless you move a card that uses one there.</dd></div>
             <div><dt>Sync</dt><dd>Reads limits and token history again. History is also read when Analytics opens and every 5 minutes while it stays open.</dd></div>
             <div><dt>Updated</dt><dd>When the data was last read, plus a note when a tool's history could not be read (its last good read stays).</dd></div>
             <div><dt>Confidence</dt><dd>The footer: <em>high</em> when every limit is live, lower when one is a saved copy. Tools you do not have never lower it.</dd></div>
@@ -391,6 +391,13 @@
             <li><strong>Translucent window</strong> with an <strong>Opacity</strong> slider (40–100%). On Linux the whole window fades, text included; on macOS and Windows only the backgrounds.</li>
             <li><strong>Keep text readable</strong> (on by default) raises the opacity just enough that text keeps its contrast. On a Linux X11 session it follows the brightness of the desktop around the panel (only two brightness levels are kept; nothing is stored or sent). On Wayland, macOS and Windows Tokai cannot see behind its window, so it uses a minimum that reads on any background. Off: exactly the opacity you set.</li>
             <li><strong>Read usage every</strong> 1 to 30 minutes, the same as the panel's selector.</li>
+          </ul>
+
+          <h3 id="layout">Layout</h3>
+          <ul>
+            <li><strong>Open on:</strong> the view Tokai shows when it starts: any panel tab (All, Claude, Codex, Cursor, OpenCode, Antigravity) or any Analytics view (Usage, Live, Models, Limits, Checkup, Sources, Settings). All is the default. A pinned tool you do not have falls back to All; a login start stays hidden in the tray.</li>
+            <li><strong>Analytics cards:</strong> put each of the 12 cards in any view, in one of four places (top, full width; left column; right column; bottom, full width), and order them with ↑ and ↓. <strong>Reset</strong> puts every card back.</li>
+            <li>Both are saved on this computer.</li>
           </ul>
 
           <h3 id="notifications">Notifications</h3>
