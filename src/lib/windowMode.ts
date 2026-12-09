@@ -20,6 +20,25 @@ export async function enterAnalyticsMode(): Promise<void> {
   await call("enter_analytics_mode");
 }
 
+/**
+ * Run `action` now if the window shows, else when it first gets focus. A
+ * login start waits hidden in the tray, and must not pop a window up.
+ */
+export function whenShown(action: () => unknown): void {
+  const win = getCurrentWindow();
+  void win
+    .isVisible()
+    .catch(() => true)
+    .then(async (visible) => {
+      if (visible) return void action();
+      const stop = await win.onFocusChanged(({ payload: focused }) => {
+        if (!focused) return;
+        stop();
+        action();
+      });
+    });
+}
+
 /** The panel's X: hides to the tray when there is one, otherwise quits. */
 export async function closePanel(): Promise<void> {
   await call("close_panel");

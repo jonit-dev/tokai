@@ -162,6 +162,8 @@ Ten themes (Tokyo Night, Catppuccin Mocha, Dracula, Nord, One Dark, Gruvbox Dark
 
 **Keep text readable** (on by default) raises a translucent window's opacity just enough that text keeps its contrast. On a Linux X11 session it follows the desktop around the panel; on Wayland, macOS and Windows it uses a minimum that reads on any background. Turn it off to use exactly the opacity you set.
 
+**Settings → Layout** picks the view Tokai opens on (any panel tab or Analytics view) and where each Analytics card sits: in which view, above, beside or below the others, in any order. Both are saved on this computer.
+
 ## Supported tools
 
 | Tool | Limits | Token history |

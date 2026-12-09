@@ -3,6 +3,7 @@ import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
 import QuickPanel from "./components/QuickPanel";
 import AnalyticsView from "./features/analytics/AnalyticsView";
 import { createReadableFloor } from "./lib/backdrop";
+import { readStartView, resolveStartView } from "./lib/layout";
 import {
   type Appearance,
   applyTheme,
@@ -24,7 +25,14 @@ import {
   saveSnapshot,
 } from "./lib/usage";
 import { expirePending, keepLastFigures } from "./lib/usageRows";
-import { closePanel, enterAnalyticsMode, enterPanelMode, getTrayMode, setTrayStatus } from "./lib/windowMode";
+import {
+  closePanel,
+  enterAnalyticsMode,
+  enterPanelMode,
+  getTrayMode,
+  setTrayStatus,
+  whenShown,
+} from "./lib/windowMode";
 import "./styles/tokens.css";
 import "./styles/panel.css";
 import "./styles/analytics.css";
@@ -49,13 +57,17 @@ function readRefreshInterval(): number {
   return DEFAULT_REFRESH_MS;
 }
 
+// A pinned Analytics view opens Analytics at launch, so the panel never
+// mounts (its late height fits would shrink the Analytics window).
+// Browser preview only: `?view=analytics` opens Analytics directly.
+const startsInAnalytics =
+  resolveStartView(readStartView()).window === "analytics" ||
+  (isBrowserPreview && new URLSearchParams(window.location.search).get("view") === "analytics");
+
 export default function App() {
   const [themeId, setThemeId] = createSignal(getStoredThemeId());
   const [appearance, setAppearance] = createSignal<Appearance>(getStoredAppearance());
-  // Browser preview only: `?view=analytics` opens Analytics directly.
-  const [view, setView] = createSignal<AppView>(
-    isBrowserPreview && new URLSearchParams(window.location.search).get("view") === "analytics" ? "analytics" : "panel",
-  );
+  const [view, setView] = createSignal<AppView>(startsInAnalytics ? "analytics" : "panel");
   // A first launch has no saved snapshot: it shows every tool being checked and
   // fills in each as it answers. Later launches open on the saved figures.
   const saved = isPreviewFirstRun ? null : savedSnapshot();
@@ -120,6 +132,8 @@ export default function App() {
       if (firstRun && !haveLiveSnapshot && refreshInFlight && !refreshCancelled) setSnapshot(partial);
     });
     void refreshSnapshot();
+    // Rust shows the panel's window at launch: give it Analytics' size.
+    if (startsInAnalytics && !isBrowserPreview) whenShown(() => view() === "analytics" && enterAnalyticsMode());
     onCleanup(() => {
       refreshCancelled = true;
       stopPartials();

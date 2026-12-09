@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { pinnedPanelTab } from "../lib/layout";
 import type { SourceId, UsageSnapshot } from "../lib/types";
-import { API_SEPARATE, bottomRows, staleLabel, unavailableNote } from "../lib/usageRows";
+import { API_SEPARATE, bottomRows, noFiguresNote, resetCaption, staleLabel, unavailableNote } from "../lib/usageRows";
 import { usageTone } from "../lib/usageTone";
 import { dragFromBar, fitPanelHeight, setPanelPinned, setPanelShape } from "../lib/windowMode";
 import {
@@ -44,13 +45,6 @@ type QuickPanelProps = {
 
 /** Rows that measure the included plan (mirrors `PLAN_LABELS` in cursor/map.rs). */
 const CURSOR_PLAN_LABELS = new Set(["Cursor models", "Other models", "Included", "Requests"]);
-
-/** A reset caption, or null when the provider gave no usable time. */
-function resetCaption(resetsIn: string | null | undefined): string | null {
-  if (!resetsIn || resetsIn === "n/a" || resetsIn === "unknown") return null;
-  if (resetsIn === "weekly" || resetsIn === "monthly") return `Resets ${resetsIn}`;
-  return `Resets in ${resetsIn}`;
-}
 
 type ProviderTab = "codex" | "cursor" | "opencode" | "agy";
 
@@ -118,7 +112,7 @@ const TABS: { id: SourceId; label: string }[] = [
 ];
 
 export default function QuickPanel(props: QuickPanelProps) {
-  const [source, setSource] = createSignal<SourceId>("all");
+  const [source, setSource] = createSignal<SourceId>(pinnedPanelTab());
   const [pinned, setPinned] = createSignal(
     (() => {
       try {
@@ -165,9 +159,9 @@ export default function QuickPanel(props: QuickPanelProps) {
   const openTab = (id: SourceId) => {
     if (visibleTabs().some((tab) => tab.id === id)) setSource(id);
   };
-  // A tool that goes away (uninstalled, signed out for good) takes its tab along.
+  // A tool that goes away takes its tab along; a pinned tab waits while tools are checked.
   createEffect(() => {
-    if (!visibleTabs().some((tab) => tab.id === source())) setSource("all");
+    if (!props.snapshot.pending?.length && !visibleTabs().some((tab) => tab.id === source())) setSource("all");
   });
 
   /** Claude Monitor-shaped meter list, in Tokai row layout. */
@@ -327,9 +321,7 @@ export default function QuickPanel(props: QuickPanelProps) {
         detail: null as string | null,
         missing: true,
         missingNote: !provider
-          ? props.snapshot.providers.length === 0
-            ? props.snapshot.account.planModeNote // still loading, or the whole refresh failed
-            : copy.signIn
+          ? noFiguresNote(props.snapshot, selected, copy.name, copy.signIn)
           : provider.status && provider.status !== "connected"
             ? unavailableNote(copy.name, provider.status, reason)
             : reason || copy.empty,
@@ -425,7 +417,7 @@ export default function QuickPanel(props: QuickPanelProps) {
 
   function syncPanelHeight() {
     const el = panelEl;
-    if (!el) return;
+    if (!el?.isConnected) return; // a fit queued before Analytics replaced the panel
     const style = getComputedStyle(el);
     syncPanelShape(el, style);
     const marginY = (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
