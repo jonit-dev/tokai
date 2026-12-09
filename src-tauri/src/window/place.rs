@@ -1,6 +1,6 @@
 //! Where the panel and Analytics windows go: bottom-right or centered on the
 //! primary monitor, placed again while the window manager settles, and a
-//! dragged panel's bottom edge kept through content resizes.
+//! dragged panel kept where the user put it.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use tauri::{PhysicalPosition, WebviewWindow};
 
-use super::rules::{bottom_right_target, kept_bottom_y, Place};
+use super::in_analytics;
+use super::rules::{best_overlap, bottom_right_target, clamp_into, Place};
 
 /// Cancels in-flight delayed panel snaps so a user drag is not yanked back.
 pub(super) static CANCEL_PANEL_SNAP: AtomicBool = AtomicBool::new(false);
@@ -16,11 +17,11 @@ pub(super) static CANCEL_PANEL_SNAP: AtomicBool = AtomicBool::new(false);
 /// Bumps so older delayed-snap threads exit when a newer fit/show schedules.
 static PANEL_SNAP_GEN: AtomicU64 = AtomicU64::new(0);
 
-/// The user dragged the panel: content fits keep its bottom edge, (x, bottom) in
-/// physical pixels, read once at rest. None until a fit reads it; a show or Back
-/// to panel parks the panel bottom-right again and clears the drag.
-pub(super) static PANEL_MOVED: AtomicBool = AtomicBool::new(false);
-static PANEL_ANCHOR: Mutex<Option<(i32, i32)>> = Mutex::new(None);
+/// The user dragged the panel: for the rest of the session it stays where they
+/// put it, through tab changes, Analytics and hide/show. Its spot is the top-left
+/// corner in physical pixels, read once the window is at rest after the drag.
+static PANEL_MOVED: AtomicBool = AtomicBool::new(false);
+static PANEL_SPOT: Mutex<Option<(i32, i32)>> = Mutex::new(None);
 
 fn primary_monitor(window: &WebviewWindow) -> tauri::Result<tauri::Monitor> {
     window
@@ -98,11 +99,7 @@ pub(super) fn schedule_reposition(window: WebviewWindow, place: Place) {
                 if superseded() {
                     return;
                 }
-                let result = match place {
-                    Place::Panel => position_bottom_right(&win),
-                    Place::Analytics => position_center_monitor(&win),
-                    Place::KeepBottom { x, bottom } => keep_bottom(&win, x, bottom),
-                };
+                let result = place_window(&win, place);
                 if let Err(err) = result {
                     log!("[tokai] delayed {kind} position skipped: {err}");
                 }
@@ -116,36 +113,71 @@ pub(crate) fn cancel_panel_snap() {
     CANCEL_PANEL_SNAP.store(true, Ordering::SeqCst);
 }
 
-/// The user drags the panel: stop placements, and let later fits keep it there.
+/// The user starts dragging a window. For the panel, later placements keep it
+/// where the drag ends; a moved Analytics window leaves the panel's spot alone.
 pub(crate) fn panel_dragged() {
     cancel_panel_snap();
-    PANEL_MOVED.store(true, Ordering::SeqCst);
-    *PANEL_ANCHOR.lock().unwrap_or_else(|p| p.into_inner()) = None;
-}
-
-/// Tokai places the panel bottom-right again: forget the drag.
-pub(super) fn panel_parked() {
-    PANEL_MOVED.store(false, Ordering::SeqCst);
-}
-
-/// Put the window's bottom edge at `bottom`, inside its monitor (a dragged panel).
-fn keep_bottom(window: &WebviewWindow, x: i32, bottom: i32) -> tauri::Result<()> {
-    let size = window.outer_size()?;
-    let monitor = window
-        .current_monitor()?
-        .ok_or(tauri::Error::WindowNotFound)?;
-    let (top, height) = (monitor.position().y, monitor.size().height);
-    let y = kept_bottom_y(bottom, size.height, top, height);
-    window.set_position(PhysicalPosition::new(x, y))
-}
-
-/// A dragged panel's (x, bottom edge), read on the first fit after the drag,
-/// while the window is at rest, and kept for the fits after it.
-pub(super) fn drag_anchor(window: &WebviewWindow) -> Option<(i32, i32)> {
-    let mut anchor = PANEL_ANCHOR.lock().unwrap_or_else(|p| p.into_inner());
-    if anchor.is_none() {
-        let (pos, size) = (window.outer_position().ok()?, window.outer_size().ok()?);
-        *anchor = Some((pos.x, pos.y + size.height as i32));
+    if in_analytics() {
+        return;
     }
-    *anchor
+    PANEL_MOVED.store(true, Ordering::SeqCst);
+    *spot() = None;
+}
+
+fn spot() -> std::sync::MutexGuard<'static, Option<(i32, i32)>> {
+    PANEL_SPOT.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+/// Read a dragged panel's spot once it is at rest: on the first fit, hide or
+/// Analytics after the drag, before Tokai moves or resizes the window.
+pub(super) fn remember_spot(window: &WebviewWindow) {
+    if !PANEL_MOVED.load(Ordering::SeqCst) || in_analytics() {
+        return;
+    }
+    let mut spot = spot();
+    if spot.is_none() {
+        *spot = window.outer_position().ok().map(|p| (p.x, p.y));
+    }
+}
+
+/// Where the panel goes: its dragged spot, or its home bottom-right.
+pub(super) fn panel_place() -> Place {
+    match (PANEL_MOVED.load(Ordering::SeqCst), *spot()) {
+        (true, Some((x, top))) => Place::Kept { x, top },
+        _ => Place::Panel,
+    }
+}
+
+pub(super) fn place_window(window: &WebviewWindow, place: Place) -> tauri::Result<()> {
+    match place {
+        Place::Panel => position_bottom_right(window),
+        Place::Analytics => position_center_monitor(window),
+        Place::Kept { x, top } => keep_spot(window, x, top),
+    }
+}
+
+/// A dragged panel: top-left at its spot, so the header and tabs stay under the
+/// pointer while the content grows down, moved only as far as needed to stay on
+/// the monitor that holds most of it. That monitor gone: back home, drag forgotten.
+fn keep_spot(window: &WebviewWindow, x: i32, top: i32) -> tauri::Result<()> {
+    let size = window.outer_size()?;
+    let screens: Vec<(i32, i32, u32, u32)> = window
+        .available_monitors()?
+        .iter()
+        .map(|m| {
+            (
+                m.position().x,
+                m.position().y,
+                m.size().width,
+                m.size().height,
+            )
+        })
+        .collect();
+    let Some((mx, my, mw, mh)) = best_overlap((x, top, size.width, size.height), &screens) else {
+        PANEL_MOVED.store(false, Ordering::SeqCst);
+        return position_bottom_right(window);
+    };
+    let x = clamp_into(x, size.width, mx, mw);
+    let y = clamp_into(top, size.height, my, mh);
+    window.set_position(PhysicalPosition::new(x, y))
 }

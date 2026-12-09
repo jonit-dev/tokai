@@ -7,7 +7,7 @@ mod place;
 mod rules;
 mod shape;
 
-use place::{cancel_panel_snap, drag_anchor, panel_parked, schedule_reposition, PANEL_MOVED};
+use place::{cancel_panel_snap, panel_place, place_window, remember_spot, schedule_reposition};
 pub(crate) use place::{panel_dragged, position_bottom_right};
 use place::{position_center_monitor, CANCEL_PANEL_SNAP};
 use rules::{focus_action, panel_mode_height, show_route, FocusAction, Place, ShowRoute};
@@ -125,9 +125,9 @@ pub(crate) fn show_panel(app: &AppHandle) -> tauri::Result<()> {
     CANCEL_PANEL_SNAP.store(false, Ordering::SeqCst);
     present_window(&window);
     arm_blur_grace(450);
-    panel_parked();
-    let _ = position_bottom_right(&window);
-    schedule_reposition(window, Place::Panel);
+    let place = panel_place();
+    let _ = place_window(&window, place);
+    schedule_reposition(window, place);
     log!("[tokai] show_panel");
     Ok(())
 }
@@ -138,6 +138,7 @@ pub(crate) fn hide_panel(app: &AppHandle) -> tauri::Result<()> {
     };
 
     PANEL_DISMISSED.store(true, Ordering::SeqCst);
+    remember_spot(&window);
     cancel_panel_snap();
     let _ = window.set_always_on_top(false);
 
@@ -202,8 +203,7 @@ pub(crate) fn enter_panel_mode(app: &AppHandle) -> tauri::Result<()> {
     }
     window.set_size(LogicalSize::new(PANEL_WIDTH, height))?;
     apply_pin_top(&window);
-    panel_parked();
-    let _ = position_bottom_right(&window);
+    let _ = place_window(&window, panel_place());
     Ok(())
 }
 
@@ -265,7 +265,7 @@ pub(crate) fn reposition_panel(app: &AppHandle) -> tauri::Result<()> {
     position_bottom_right(&window)
 }
 
-/// Resize the compact panel to content height without moving it to another monitor.
+/// Resize the compact panel to its content: parked bottom-right, or kept where the user dragged it.
 pub(crate) fn fit_panel_height(app: &AppHandle, height: f64) -> tauri::Result<()> {
     let Some(window) = app.get_webview_window("main") else {
         return Ok(());
@@ -277,10 +277,7 @@ pub(crate) fn fit_panel_height(app: &AppHandle, height: f64) -> tauri::Result<()
         return Ok(());
     }
     log!("[tokai] fit_panel_height -> {clamped:.0}");
-    let keep = PANEL_MOVED
-        .load(Ordering::SeqCst)
-        .then(|| drag_anchor(&window))
-        .flatten();
+    remember_spot(&window);
 
     // GTK ignores set_size while resizable=false on some builds; flip briefly.
     let _ = window.set_resizable(true);
@@ -301,14 +298,10 @@ pub(crate) fn fit_panel_height(app: &AppHandle, height: f64) -> tauri::Result<()
 
     let _ = window.set_resizable(false);
     // GTK applies the size later, so place the window again while it settles:
-    // bottom-right, or for a dragged panel its bottom edge where the user left it.
-    match keep {
-        Some((x, bottom)) => schedule_reposition(window, Place::KeepBottom { x, bottom }),
-        None => {
-            let _ = position_bottom_right(&window);
-            schedule_reposition(window, Place::Panel);
-        }
-    }
+    // bottom-right, or a dragged panel at its spot (top edge fixed).
+    let place = panel_place();
+    let _ = place_window(&window, place);
+    schedule_reposition(window, place);
     Ok(())
 }
 
@@ -317,6 +310,7 @@ pub(crate) fn enter_analytics_mode(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     };
 
+    remember_spot(&window); // before Analytics moves and resizes the window
     ANALYTICS.store(true, Ordering::SeqCst);
     PANEL_DISMISSED.store(false, Ordering::SeqCst);
     cancel_panel_snap();
