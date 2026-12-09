@@ -1,5 +1,7 @@
 import { For } from "solid-js";
 import InfoTip from "../../components/InfoTip";
+import { readability } from "../../lib/backdrop";
+import { effectiveOpacity } from "../../lib/readability";
 import { type Appearance, MIN_OPACITY, WHOLE_WINDOW_OPACITY } from "../../lib/theme";
 import NotificationsSection from "./NotificationsSection";
 import ThemePicker from "./ThemePicker";
@@ -23,6 +25,18 @@ export default function SettingsPane(props: {
   onRefreshInterval: (ms: number) => void;
 }) {
   const percent = () => Math.round(props.appearance.opacity * 100);
+  const readableHint = () => {
+    const a = props.appearance;
+    if (!a.readable) return "Off: Tokai uses exactly the opacity above.";
+    const info = readability();
+    if (!a.translucent || !info) return "Raises opacity when the desktop behind Tokai would wash the text out.";
+    const now = Math.round(effectiveOpacity(a, info.floor) * 100);
+    const least = `at least ${Math.round(info.floor * 100)}% (now ${now}%)`;
+    if (info.fromDesktop) return `Follows the desktop around Tokai: opacity stays ${least}.`;
+    if (!info.supported)
+      return `This desktop does not let Tokai see what is behind it, so opacity stays ${least}, readable on any background.`;
+    return `Opacity stays ${least} until Tokai can read the desktop.`;
+  };
 
   return (
     <div class="settings-pane">
@@ -98,6 +112,28 @@ export default function SettingsPane(props: {
             />
             <span class="setting__value">{percent()}%</span>
           </div>
+        </div>
+
+        <div class={`setting${props.appearance.translucent ? "" : " is-disabled"}`}>
+          <div class="setting__text">
+            <span class="setting__label" id="readable-label">
+              Keep text readable
+            </span>
+            <span class="setting__hint" aria-live="polite">
+              {readableHint()}
+            </span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            class={`switch${props.appearance.readable ? " is-on" : ""}`}
+            aria-checked={props.appearance.readable}
+            aria-labelledby="readable-label"
+            disabled={!props.appearance.translucent}
+            onClick={() => props.onAppearanceChange({ ...props.appearance, readable: !props.appearance.readable })}
+          >
+            <span class="switch__knob" />
+          </button>
         </div>
       </section>
 

@@ -4449,6 +4449,7 @@ dependencies = [
  "toml_edit 0.23.10+spec-1.0.0",
  "ureq",
  "windows-sys 0.59.0",
+ "x11rb",
  "zbus 5.19.0",
 ]
 

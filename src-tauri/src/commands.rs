@@ -92,6 +92,15 @@ pub(crate) fn set_window_opacity(app: AppHandle, opacity: f64) -> Result<(), Str
     window::set_window_opacity(&app, opacity).map_err(|e| e.to_string())
 }
 
+/// Readable translucency: how bright the desktop around the window is (see `backdrop`).
+/// X11 round trips and window getters wait, so this runs on a blocking worker.
+#[tauri::command]
+pub(crate) async fn sample_backdrop(app: AppHandle) -> crate::backdrop::Backdrop {
+    tauri::async_runtime::spawn_blocking(move || crate::backdrop::sample(&app))
+        .await
+        .unwrap_or(crate::backdrop::Backdrop::Unknown)
+}
+
 #[tauri::command]
 pub(crate) fn set_panel_pinned(app: AppHandle, pinned: bool) -> Result<(), String> {
     window::set_panel_pinned(&app, pinned).map_err(|e| e.to_string())

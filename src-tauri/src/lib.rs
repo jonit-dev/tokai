@@ -10,6 +10,7 @@ macro_rules! log {
 }
 
 mod alerts;
+mod backdrop;
 mod checkup;
 mod commands;
 mod mcp;
@@ -184,6 +185,7 @@ pub fn run() {
             commands::get_checkup,
             commands::apply_repairs,
             commands::set_window_opacity,
+            commands::sample_backdrop,
             commands::get_alert_settings,
             commands::set_alert_settings,
             commands::send_test_notification,

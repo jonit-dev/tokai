@@ -9,6 +9,7 @@ import oneDark from "../themes/one-dark.json";
 import rosePine from "../themes/rose-pine.json";
 import solarizedDark from "../themes/solarized-dark.json";
 import tokyoNight from "../themes/tokyo-night.json";
+import { ANY_BACKDROP, type Backdrop, effectiveOpacity, type Ink, readableFloor, rgb } from "./readability";
 import type { ThemeTokens } from "./types";
 
 const STORAGE_KEY = "tokai-theme";
@@ -54,9 +55,11 @@ export type Appearance = {
   translucent: boolean;
   /** 0.4 (most see-through) to 1 (solid). */
   opacity: number;
+  /** Keep text readable: raise opacity when the desktop behind would wash text out. */
+  readable: boolean;
 };
 
-export const DEFAULT_APPEARANCE: Appearance = { translucent: false, opacity: 0.85 };
+export const DEFAULT_APPEARANCE: Appearance = { translucent: false, opacity: 0.85, readable: true };
 
 /**
  * Linux keeps an opaque window (transparent WebKitGTK windows do not repaint
@@ -73,6 +76,8 @@ export function getStoredAppearance(): Appearance {
       return {
         translucent: raw.translucent,
         opacity: Math.min(1, Math.max(MIN_OPACITY, raw.opacity)),
+        // Saved before the setting existed: on.
+        readable: raw.readable !== false,
       };
     }
   } catch {
@@ -120,19 +125,6 @@ function layersFor(theme: ThemeTokens): Layers {
   };
 }
 
-function rgb(hex: string): [number, number, number] {
-  const h = hex.replace("#", "");
-  const full =
-    h.length === 3
-      ? h
-          .split("")
-          .map((c) => c + c)
-          .join("")
-      : h;
-  const n = parseInt(full.slice(0, 6), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
 function mix(a: string, b: string, amount: number): string {
   const [ar, ag, ab] = rgb(a);
   const [br, bg, bb] = rgb(b);
@@ -145,7 +137,26 @@ function rgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${Number(alpha.toFixed(3))})`;
 }
 
-export function applyTheme(theme: ThemeTokens, appearance: Appearance = getStoredAppearance()): void {
+/**
+ * The lowest readable opacity for this theme over a backdrop (any backdrop when
+ * none was read): body text needs 4.5:1, secondary text, accents, focus rings
+ * and meter colors 3:1, on every layer text sits on.
+ */
+export function readabilityFloor(theme: ThemeTokens, backdrop: Backdrop = ANY_BACKDROP): number {
+  const layers = layersFor(theme);
+  const inks: Ink[] = [
+    { color: theme.fg, target: 4.5 },
+    ...[theme.muted, theme.accent, theme.good, theme.warn, theme.bad].map((color) => ({ color, target: 3 })),
+  ];
+  const backgrounds = [...new Set([layers.panel, layers.card, layers.surface, layers.canvas])];
+  return readableFloor(inks, backgrounds, backdrop, WHOLE_WINDOW_OPACITY, MIN_OPACITY);
+}
+
+export function applyTheme(
+  theme: ThemeTokens,
+  appearance: Appearance = getStoredAppearance(),
+  floor: number | null = null,
+): void {
   const root = document.documentElement;
   root.style.setProperty("--tokai-fg", theme.fg);
   root.style.setProperty("--tokai-muted", theme.muted);
@@ -164,7 +175,8 @@ export function applyTheme(theme: ThemeTokens, appearance: Appearance = getStore
 
   // Translucency: every background layer takes the same opacity. Solid by default.
   const seeThrough = appearance.translucent && !WHOLE_WINDOW_OPACITY;
-  const alpha = seeThrough ? appearance.opacity : 1;
+  const opacity = effectiveOpacity(appearance, floor);
+  const alpha = seeThrough ? opacity : 1;
   const layers = layersFor(theme);
   root.style.setProperty("--tokai-bg", rgba(layers.bg, alpha));
   root.style.setProperty("--tokai-bg-elevated", rgba(layers.panel, alpha));
@@ -178,7 +190,7 @@ export function applyTheme(theme: ThemeTokens, appearance: Appearance = getStore
   root.classList.toggle("tokai-translucent", appearance.translucent);
   if (WHOLE_WINDOW_OPACITY && isTauri()) {
     void invoke("set_window_opacity", {
-      opacity: appearance.translucent ? appearance.opacity : 1,
+      opacity,
     }).catch(() => undefined);
   }
 
