@@ -1,6 +1,8 @@
 import { For } from "solid-js";
 import InfoTip from "../../components/InfoTip";
+import type { Layout } from "../../lib/layout";
 import { type Appearance, MIN_OPACITY, WHOLE_WINDOW_OPACITY } from "../../lib/theme";
+import LayoutSection from "./LayoutSection";
 import NotificationsSection from "./NotificationsSection";
 import ThemePicker from "./ThemePicker";
 
@@ -21,6 +23,8 @@ export default function SettingsPane(props: {
   refreshMs: number;
   refreshOptions: readonly RefreshOption[];
   onRefreshInterval: (ms: number) => void;
+  layout: Layout;
+  onLayoutChange: (next: Layout) => void;
 }) {
   const percent = () => Math.round(props.appearance.opacity * 100);
 
@@ -128,6 +132,8 @@ export default function SettingsPane(props: {
           </div>
         </div>
       </section>
+
+      <LayoutSection layout={props.layout} onLayoutChange={props.onLayoutChange} />
 
       <NotificationsSection />
 

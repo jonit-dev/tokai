@@ -160,6 +160,8 @@ For Codex, add `[mcp_servers.tokai]` with `command = "tokai"` and `args = ["--mc
 
 Ten themes (Tokyo Night, Catppuccin Mocha, Dracula, Nord, One Dark, Gruvbox Dark, Rosé Pine, Solarized Dark, GitHub Dark, Editorial) and adjustable translucency, in **Settings**.
 
+**Settings → Layout** picks the view Tokai opens on (any panel tab or Analytics view) and where each Analytics card sits: in which view, above, beside or below the others, in any order. Both are saved on this computer.
+
 ## Supported tools
 
 | Tool | Limits | Token history |

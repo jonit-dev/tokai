@@ -1,0 +1,63 @@
+/* ---- Settings → Layout: start view and card places ---- */
+.board__lane {
+  margin-bottom: 12px;
+}
+.analytics__body--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.layout__select {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.layout__cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.layout__card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 170px 30px 30px;
+  align-items: center;
+  gap: 8px;
+}
+.layout__name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.layout__card .layout__select {
+  padding: 5px 8px;
+}
+.layout__nudge,
+.layout__reset {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--tokai-fg);
+  border: 1px solid var(--tokai-border-soft);
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+.layout__nudge {
+  height: 30px;
+  padding: 0;
+}
+.layout__reset {
+  padding: 6px 12px;
+}
+.layout__nudge:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.layout__nudge:focus-visible,
+.layout__reset:focus-visible {
+  outline: 2px solid var(--tokai-accent);
+  outline-offset: 2px;
+}
+.stack > .stat-grid,
+.stack > .limits-grid {
+  margin-bottom: 0;
+}

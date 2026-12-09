@@ -4,7 +4,7 @@
  */
 
 import type { ProviderUsage, UsageSnapshot } from "./types.ts";
-import { expirePending, isSnapshot, keepLastFigures, sourceStatus, staleLabel } from "./usageRows.ts";
+import { expirePending, isSnapshot, keepLastFigures, noFiguresNote, sourceStatus, staleLabel } from "./usageRows.ts";
 
 const failures: string[] = [];
 function assert(ok: unknown, msg: string) {
@@ -138,6 +138,21 @@ assert(!isSnapshot(null), "A05: null passes");
     providers: [row("claude", { limits: [weekly] }), row("codex", { status: "error" })],
   } as UsageSnapshot);
   assert(other.kpis === prev.kpis, "F01: kpis replaced when Claude did not fail");
+}
+
+// A pinned tool tab opens before its tool answers: it says Checking, not "sign in".
+{
+  const loading = { providers: [], pending: [], account: { planModeNote: "Loading" } } as unknown as UsageSnapshot;
+  const checking = { ...snap([row("claude")], ["cursor"]), account: loading.account } as UsageSnapshot;
+  assert(
+    noFiguresNote(checking, "cursor", "Cursor", "Sign in") === "Checking Cursor…",
+    "pending tool tab says sign in",
+  );
+  assert(
+    noFiguresNote(snap([row("claude")]), "cursor", "Cursor", "Sign in") === "Sign in",
+    "missing tool lost its step",
+  );
+  assert(noFiguresNote(loading, "cursor", "Cursor", "Sign in") === "Loading", "empty snapshot lost its loading note");
 }
 
 if (failures.length) throw new Error(`usageRows checks failed:\n${failures.join("\n")}`);

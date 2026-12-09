@@ -116,3 +116,17 @@ export function isSnapshot(value: unknown): value is UsageSnapshot {
     )
   );
 }
+
+/** A reset caption, or null when the provider gave no usable time. */
+export function resetCaption(resetsIn: string | null | undefined): string | null {
+  if (!resetsIn || resetsIn === "n/a" || resetsIn === "unknown") return null;
+  if (resetsIn === "weekly" || resetsIn === "monthly") return `Resets ${resetsIn}`;
+  return `Resets in ${resetsIn}`;
+}
+
+/** Why a tool's tab has no figures yet: still checked (a pinned tab opens early), still loading, or not signed in. */
+export function noFiguresNote(snapshot: UsageSnapshot, source: string, name: string, signIn: string): string {
+  if (snapshot.pending?.includes(source)) return `Checking ${name}…`;
+  // Nothing collected: still loading, or the whole refresh failed.
+  return snapshot.providers.length === 0 ? snapshot.account.planModeNote : signIn;
+}

@@ -1,16 +1,4 @@
 /* ---- Live view: burn-rate gauge, weekly quota chart, active agents ---- */
-.live {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.live__top {
-  display: grid;
-  grid-template-columns: minmax(250px, 0.8fr) minmax(0, 1.7fr);
-  gap: 12px;
-}
-
 .live__head {
   display: flex;
   align-items: flex-start;
@@ -474,12 +462,6 @@
 
 .agents__share-pct {
   font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 900px) {
-  .live__top {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* Run-out estimate under a limit that is ahead of pace (Limits view). */

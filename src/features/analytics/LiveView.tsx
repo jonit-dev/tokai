@@ -23,7 +23,8 @@ function when(unixSecs: number): string {
 /** A source's line and swatch color. New sources set `--series-<id>` beside the others. */
 const seriesColor = (source: string) => `var(--series-${source}, var(--tokai-accent))`;
 
-type LiveViewProps = {
+type LiveCardProps = {
+  card: "burn" | "weekly-quota" | "active-agents" | "agent-peaks";
   providers: ProviderUsage[];
   history: UsageHistory | null;
   /** Milliseconds, ticks every 30 s. */
@@ -32,28 +33,26 @@ type LiveViewProps = {
   source: SourceId;
 };
 
-/** Burn-rate gauge, weekly quota chart and active agents: the live picture of the plan. */
-export default function LiveView(props: LiveViewProps) {
+/** One card of the live picture of the plan: burn-rate gauge, weekly quota chart, active agents or agent peaks. */
+export default function LiveCard(props: LiveCardProps) {
   const weeklies = createMemo(() => props.providers.map((p) => weeklyOf(p)).filter((w): w is Weekly => w !== null));
   const nowSecs = () => props.now / 1000;
   const buckets = () => props.history?.buckets ?? [];
   return (
-    <div class="live">
-      <div class="live__top">
-        <section class="card live__gauge">
-          <BurnGauge weeklies={weeklies()} buckets={buckets()} now={nowSecs()} />
-        </section>
-        <section class="card live__quota">
-          <WeeklyQuota weeklies={weeklies()} buckets={buckets()} now={nowSecs()} />
-        </section>
-      </div>
-      <section class="card">
+    <section class="card">
+      <Show when={props.card === "burn"}>
+        <BurnGauge weeklies={weeklies()} buckets={buckets()} now={nowSecs()} />
+      </Show>
+      <Show when={props.card === "weekly-quota"}>
+        <WeeklyQuota weeklies={weeklies()} buckets={buckets()} now={nowSecs()} />
+      </Show>
+      <Show when={props.card === "active-agents"}>
         <ActiveAgents source={props.source} now={props.now} />
-      </section>
-      <section class="card">
+      </Show>
+      <Show when={props.card === "agent-peaks"}>
         <AgentPeaks activity={props.history?.activity ?? []} now={nowSecs()} />
-      </section>
-    </div>
+      </Show>
+    </section>
   );
 }
 
