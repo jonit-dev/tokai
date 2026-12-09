@@ -139,9 +139,9 @@ pub(crate) fn sample(app: &AppHandle) -> Backdrop {
 
 #[cfg(target_os = "linux")]
 mod x11 {
-    use super::{add_bgrx, bands, gray_range, Backdrop, Rect};
+    use super::{add_bgrx, bands, clip, gray_range, Backdrop, Rect};
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::Mutex;
+    use std::sync::{Mutex, TryLockError};
     use tauri::{AppHandle, Manager};
     use x11rb::connection::Connection;
     use x11rb::errors::ReplyError;
@@ -196,8 +196,11 @@ mod x11 {
             return Backdrop::Unknown;
         }
         // Another reading is running: skip this one rather than queue behind it.
-        let Ok(mut guard) = CONN.try_lock() else {
-            return Backdrop::Unknown;
+        let mut guard = match CONN.try_lock() {
+            Ok(guard) => guard,
+            Err(TryLockError::WouldBlock) => return Backdrop::Unknown,
+            // A panic mid-read left the lock poisoned: the slot is still usable.
+            Err(TryLockError::Poisoned(p)) => p.into_inner(),
         };
         if guard.is_none() {
             *guard = x11rb::connect(None).ok();
@@ -246,8 +249,16 @@ mod x11 {
             && visual.is_some_and(|v| {
                 v.red_mask == 0xff_0000 && v.green_mask == 0xff00 && v.blue_mask == 0xff
             });
+        // Monitor and root sizes can differ (scaling, transforms): a request past
+        // the root is a BadMatch, which must mean "never readable", so clip first.
+        let root = Rect {
+            x: 0,
+            y: 0,
+            w: i32::from(screen.width_in_pixels),
+            h: i32::from(screen.height_in_pixels),
+        };
         let mut hist = [0u32; 256];
-        for area in areas {
+        for area in areas.iter().filter_map(|a| clip(*a, root)) {
             let reply = conn
                 .get_image(
                     ImageFormat::Z_PIXMAP,
