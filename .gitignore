@@ -10,3 +10,6 @@ dist
 
 # Assembled Pages site (scripts/build-site.mjs)
 _site
+
+# Local verification captures (PRs attach via gist; do not commit PNGs)
+artifacts/

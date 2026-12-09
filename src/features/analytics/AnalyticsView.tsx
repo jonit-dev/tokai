@@ -1,5 +1,7 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import AnalyticsTitlebarButtons from "../../components/AnalyticsTitlebarButtons";
 import { ChartIcon, ModelMark, RefreshIcon } from "../../components/icons";
+import { applyAnalyticsDisplay, bindAnalyticsDisplayKeys, loadAnalyticsDisplay } from "../../lib/analyticsDisplay";
 import { projectLimit, runOutText } from "../../lib/burn";
 import {
   ageText,
@@ -33,7 +35,7 @@ import type {
 } from "../../lib/types";
 import { staleLabel } from "../../lib/usageRows";
 import { usageTone } from "../../lib/usageTone";
-import { dragFromBar } from "../../lib/windowMode";
+import { dragFromBar, prepareAnalyticsWindow } from "../../lib/windowMode";
 import CheckupPane from "../checkup/CheckupPane";
 import SettingsPane from "../settings/SettingsPane";
 import AnalyticsSidebar from "./AnalyticsSidebar";
@@ -108,6 +110,9 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
   }
 
   onMount(() => {
+    void prepareAnalyticsWindow();
+    void applyAnalyticsDisplay(loadAnalyticsDisplay());
+    onCleanup(bindAnalyticsDisplayKeys());
     void loadHistory();
     const timer = window.setInterval(() => void loadHistory(), HISTORY_REFRESH_MS);
     // Keeps "Updated 3m ago" current.
@@ -159,9 +164,12 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
           </For>
         </nav>
 
-        <button class="analytics__back" type="button" onClick={props.onBackToPanel}>
-          Back to panel
-        </button>
+        <div class="analytics__topbar-end">
+          <button class="analytics__back" type="button" onClick={props.onBackToPanel}>
+            Back to panel
+          </button>
+          <AnalyticsTitlebarButtons />
+        </div>
       </header>
 
       <div class="analytics__shell">

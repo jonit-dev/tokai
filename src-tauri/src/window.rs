@@ -12,8 +12,10 @@ use rules::{
 const MARGIN_LOGICAL: f64 = 16.0;
 const PANEL_WIDTH: f64 = 384.0;
 const PANEL_HEIGHT: f64 = 640.0;
-const ANALYTICS_WIDTH: f64 = 1120.0;
-const ANALYTICS_HEIGHT: f64 = 760.0;
+const ANALYTICS_WIDTH: f64 = 1280.0;
+const ANALYTICS_HEIGHT: f64 = 860.0;
+const ANALYTICS_MIN_WIDTH: f64 = 720.0;
+const ANALYTICS_MIN_HEIGHT: f64 = 480.0;
 
 /// Cancels in-flight delayed panel snaps so a user drag is not yanked back.
 static CANCEL_PANEL_SNAP: AtomicBool = AtomicBool::new(false);
@@ -279,6 +281,8 @@ pub(crate) fn enter_panel_mode(app: &AppHandle) -> tauri::Result<()> {
 
     ANALYTICS.store(false, Ordering::SeqCst);
     window.set_resizable(false)?;
+    let _ = window.set_min_size(None::<LogicalSize<f64>>);
+    let _ = window.set_max_size(None::<LogicalSize<f64>>);
     // The height the panel last asked for, not the window's size: on Back to
     // panel the panel's fit can land first, while GTK still reports the
     // Analytics size. Either order now ends at the fitted height.
@@ -415,6 +419,8 @@ pub(crate) fn enter_analytics_mode(app: &AppHandle) -> tauri::Result<()> {
     let _ = window.set_skip_taskbar(false);
     window.set_always_on_top(false)?;
     window.set_resizable(true)?;
+    window.set_min_size(Some(LogicalSize::new(ANALYTICS_MIN_WIDTH, ANALYTICS_MIN_HEIGHT)))?;
+    let _ = window.set_max_size(None::<LogicalSize<f64>>);
     window.set_size(LogicalSize::new(ANALYTICS_WIDTH, ANALYTICS_HEIGHT))?;
     present_window(&window);
     let _ = position_center_monitor(&window);

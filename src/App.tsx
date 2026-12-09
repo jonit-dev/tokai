@@ -2,6 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
 import QuickPanel from "./components/QuickPanel";
 import AnalyticsView from "./features/analytics/AnalyticsView";
+import { applyAnalyticsDisplay, loadAnalyticsDisplay } from "./lib/analyticsDisplay";
 import {
   type Appearance,
   applyTheme,
@@ -177,6 +178,8 @@ export default function App() {
 
   async function openAnalytics() {
     setView("analytics");
+    document.documentElement.classList.add("tokai-analytics-mode");
+    await applyAnalyticsDisplay(loadAnalyticsDisplay());
     await enterAnalyticsMode();
   }
 
