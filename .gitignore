@@ -10,3 +10,11 @@ dist
 
 # Assembled Pages site (scripts/build-site.mjs)
 _site
+
+# Extra icons from `tauri icon` that the bundle does not use
+src-tauri/icons/64x64.png
+src-tauri/icons/android/
+src-tauri/icons/ios/
+
+# Hallmark design-skill screenshots
+.hallmark/
