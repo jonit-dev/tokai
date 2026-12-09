@@ -53,6 +53,54 @@ pub(super) fn show_route(analytics: bool, height_px: u32, scale: f64) -> ShowRou
     }
 }
 
+/// Where a delayed placement puts the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Place {
+    /// Bottom-right of the primary monitor (the panel's home).
+    Panel,
+    /// Centered on the primary monitor.
+    Analytics,
+    /// A dragged panel: its top-left corner at (`x`, `top`), physical px.
+    Kept { x: i32, top: i32 },
+}
+
+impl Place {
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Place::Analytics => "analytics",
+            Place::Panel | Place::Kept { .. } => "panel",
+        }
+    }
+}
+
+/// Start of a span of `len` placed at `start`, moved only as far as needed to
+/// lie inside `lo..lo + span` (the start wins when it is longer than the span).
+pub(super) fn clamp_into(start: i32, len: u32, lo: i32, span: u32) -> i32 {
+    start.min(lo + span as i32 - len as i32).max(lo)
+}
+
+/// The screen (x, y, w, h) that holds most of the window, or None when the
+/// window is on none of them (its monitor was unplugged).
+pub(super) fn best_overlap(
+    win: (i32, i32, u32, u32),
+    screens: &[(i32, i32, u32, u32)],
+) -> Option<(i32, i32, u32, u32)> {
+    let overlap = |a0: i32, al: u32, b0: i32, bl: u32| {
+        i64::from((a0 + al as i32).min(b0 + bl as i32) - a0.max(b0)).max(0)
+    };
+    screens
+        .iter()
+        .map(|&s| {
+            (
+                overlap(win.0, win.2, s.0, s.2) * overlap(win.1, win.3, s.1, s.3),
+                s,
+            )
+        })
+        .filter(|&(area, _)| area > 0)
+        .max_by_key(|&(area, _)| area)
+        .map(|(_, s)| s)
+}
+
 /// Height for `enter_panel_mode`: the panel's last fitted height, or the 640
 /// default before the first fit (`fit_panel_height` clamps to 380..=900).
 pub(super) fn panel_mode_height(last_fit: f64) -> f64 {
@@ -135,8 +183,8 @@ pub(super) fn rounded_rect_rows(
 #[cfg(test)]
 mod tests {
     use super::{
-        bottom_right_target, focus_action, panel_mode_height, rounded_rect_rows, show_route,
-        FocusAction, ShowRoute, PANEL_HEIGHT,
+        best_overlap, bottom_right_target, clamp_into, focus_action, panel_mode_height,
+        rounded_rect_rows, show_route, FocusAction, ShowRoute, PANEL_HEIGHT,
     };
 
     #[test]
@@ -200,6 +248,38 @@ mod tests {
         assert_eq!(show_route(false, 1800, 2.0), ShowRoute::KeepPanel);
         assert_eq!(show_route(false, 640, 1.0), ShowRoute::KeepPanel);
         assert_eq!(show_route(false, 0, 1.0), ShowRoute::ResetPanel);
+    }
+
+    #[test]
+    fn a_dragged_panel_keeps_its_top_and_stays_on_screen() {
+        // Grows down from its top edge (y 100 on a 1080 monitor).
+        assert_eq!(clamp_into(100, 520, 0, 1080), 100);
+        assert_eq!(clamp_into(100, 900, 0, 1080), 100);
+        // Near the bottom: moves up just enough to stay on screen.
+        assert_eq!(clamp_into(700, 640, 0, 1080), 440);
+        // Dragged partly above or left of the monitor: pulled back inside.
+        assert_eq!(clamp_into(-30, 640, 0, 1080), 0);
+        // Taller than the monitor: the top stays visible.
+        assert_eq!(clamp_into(100, 1200, 0, 1080), 0);
+        // A second monitor to the right.
+        assert_eq!(clamp_into(3800, 384, 1920, 1920), 3456);
+    }
+
+    #[test]
+    fn a_dragged_panel_belongs_to_the_monitor_holding_most_of_it() {
+        let left = (0, 0, 1920, 1080);
+        let right = (1920, 0, 1920, 1080);
+        // Straddling the seam, mostly on the right.
+        assert_eq!(
+            best_overlap((1800, 100, 384, 640), &[left, right]),
+            Some(right)
+        );
+        assert_eq!(
+            best_overlap((100, 100, 384, 640), &[left, right]),
+            Some(left)
+        );
+        // The right monitor was unplugged: no home, so the panel goes back bottom-right.
+        assert_eq!(best_overlap((2400, 100, 384, 640), &[left]), None);
     }
 
     #[test]
