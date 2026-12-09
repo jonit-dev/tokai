@@ -4,6 +4,7 @@ import QuickPanel from "./components/QuickPanel";
 import AnalyticsView from "./features/analytics/AnalyticsView";
 import { createReadableFloor } from "./lib/backdrop";
 import { readStartView, resolveStartView } from "./lib/layout";
+import { applyAnalyticsDisplay, loadAnalyticsDisplay } from "./lib/analyticsDisplay";
 import {
   type Appearance,
   applyTheme,
@@ -192,6 +193,8 @@ export default function App() {
 
   async function openAnalytics() {
     setView("analytics");
+    document.documentElement.classList.add("tokai-analytics-mode");
+    await applyAnalyticsDisplay(loadAnalyticsDisplay());
     await enterAnalyticsMode();
   }
 

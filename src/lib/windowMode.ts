@@ -1,4 +1,6 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { LogicalSize } from "@tauri-apps/api/dpi";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 async function call(cmd: string, args?: Record<string, unknown>): Promise<void> {
@@ -11,6 +13,7 @@ async function call(cmd: string, args?: Record<string, unknown>): Promise<void> 
 
 /** Compact panel geometry only (caller may already be visible). */
 export async function enterPanelMode(): Promise<void> {
+  await teardownAnalyticsWindow();
   await call("enter_panel_mode");
   await call("show_panel");
 }
@@ -18,6 +21,97 @@ export async function enterPanelMode(): Promise<void> {
 /** Analytics window: larger size, centered on the main monitor. */
 export async function enterAnalyticsMode(): Promise<void> {
   await call("enter_analytics_mode");
+  await prepareAnalyticsWindow();
+}
+
+const ANALYTICS_MIN = new LogicalSize(720, 480);
+
+function syncAnalyticsChromeClass(): void {
+  const root = document.documentElement;
+  root.classList.add("tokai-analytics-mode");
+}
+
+/** Wider resize limits and taskbar-friendly chrome for Analytics. */
+export async function prepareAnalyticsWindow(): Promise<void> {
+  syncAnalyticsChromeClass();
+  if (!isTauri()) return;
+  try {
+    const win = getCurrentWebviewWindow();
+    await win.setMinSize(ANALYTICS_MIN);
+    await win.setMaxSize(null);
+  } catch {
+    // browser / missing permission
+  }
+}
+
+/** Leave maximize/fullscreen and drop Analytics-only window limits. */
+export async function teardownAnalyticsWindow(): Promise<void> {
+  const root = document.documentElement;
+  root.classList.remove("tokai-analytics-mode", "tokai-analytics-maximized", "tokai-analytics-fullscreen");
+  root.style.removeProperty("zoom");
+  if (!isTauri()) return;
+  try {
+    const win = getCurrentWebviewWindow();
+    if (await win.isFullscreen()) await win.setFullscreen(false);
+    if (await win.isMaximized()) await win.unmaximize();
+    await win.setMinSize(null);
+    await win.setMaxSize(null);
+    await win.setZoom(1);
+  } catch {
+    // browser preview
+  }
+}
+
+export async function toggleAnalyticsMaximize(): Promise<boolean> {
+  if (!isTauri()) {
+    document.documentElement.classList.toggle("tokai-analytics-maximized");
+    return document.documentElement.classList.contains("tokai-analytics-maximized");
+  }
+  const win = getCurrentWebviewWindow();
+  await win.toggleMaximize();
+  const maximized = await win.isMaximized();
+  document.documentElement.classList.toggle("tokai-analytics-maximized", maximized);
+  document.documentElement.classList.toggle("tokai-analytics-fullscreen", false);
+  return maximized;
+}
+
+export async function toggleAnalyticsFullscreen(): Promise<boolean> {
+  if (!isTauri()) {
+    document.documentElement.classList.toggle("tokai-analytics-fullscreen");
+    const on = document.documentElement.classList.contains("tokai-analytics-fullscreen");
+    document.documentElement.classList.toggle("tokai-analytics-maximized", on);
+    return on;
+  }
+  const win = getCurrentWebviewWindow();
+  const next = !(await win.isFullscreen());
+  await win.setFullscreen(next);
+  document.documentElement.classList.toggle("tokai-analytics-fullscreen", next);
+  document.documentElement.classList.toggle("tokai-analytics-maximized", next);
+  return next;
+}
+
+/** Keep CSS in sync when the user maximizes from the OS chrome (if shown). */
+export function watchAnalyticsWindowState(onChange?: () => void): () => void {
+  if (!isTauri()) return () => undefined;
+  let alive = true;
+  const win = getCurrentWebviewWindow();
+  const sync = async () => {
+    if (!alive) return;
+    try {
+      const [maximized, fullscreen] = await Promise.all([win.isMaximized(), win.isFullscreen()]);
+      document.documentElement.classList.toggle("tokai-analytics-maximized", maximized || fullscreen);
+      document.documentElement.classList.toggle("tokai-analytics-fullscreen", fullscreen);
+      onChange?.();
+    } catch {
+      // ignore
+    }
+  };
+  const stops: Promise<() => void>[] = [win.onResized(() => void sync()), win.onMoved(() => void sync())];
+  void sync();
+  return () => {
+    alive = false;
+    stops.forEach((p) => void p.then((stop) => stop()));
+  };
 }
 
 /**
