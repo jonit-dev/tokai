@@ -1,5 +1,4 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { LogicalSize } from "@tauri-apps/api/dpi";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
@@ -21,116 +20,60 @@ export async function enterPanelMode(): Promise<void> {
 /** Analytics window: larger size, centered on the main monitor. */
 export async function enterAnalyticsMode(): Promise<void> {
   await call("enter_analytics_mode");
-  await prepareAnalyticsWindow();
 }
 
-const ANALYTICS_MIN = new LogicalSize(720, 480);
+const MAXIMIZED = "tokai-analytics-maximized";
 
-function syncAnalyticsChromeClass(): void {
-  const root = document.documentElement;
-  root.classList.add("tokai-analytics-mode");
-}
-
-/** Wider resize limits and taskbar-friendly chrome for Analytics. */
-export async function prepareAnalyticsWindow(): Promise<void> {
-  syncAnalyticsChromeClass();
-  if (!isTauri()) return;
-  try {
-    const win = getCurrentWebviewWindow();
-    await win.setMinSize(ANALYTICS_MIN);
-    await win.setMaxSize(null);
-  } catch {
-    // browser / missing permission
-  }
-}
-
-/** Leave maximize/fullscreen and drop Analytics-only window limits. */
-export async function teardownAnalyticsWindow(): Promise<void> {
-  const root = document.documentElement;
-  root.classList.remove("tokai-analytics-mode", "tokai-analytics-maximized", "tokai-analytics-fullscreen");
-  root.style.removeProperty("zoom");
+/** Back to panel: leave full screen and maximize, and drop the Analytics zoom. */
+async function teardownAnalyticsWindow(): Promise<void> {
+  document.documentElement.classList.remove("tokai-analytics-mode", MAXIMIZED);
+  document.documentElement.style.zoom = "";
   if (!isTauri()) return;
   try {
     const win = getCurrentWebviewWindow();
     if (await win.isFullscreen()) await win.setFullscreen(false);
     if (await win.isMaximized()) await win.unmaximize();
-    await win.setMinSize(null);
-    await win.setMaxSize(null);
     await win.setZoom(1);
   } catch {
-    // browser preview
+    // missing permission: Rust's enter_panel_mode still restores the size
   }
 }
 
+/** Maximize or restore Analytics; resolves to whether it is maximized now. */
 export async function toggleAnalyticsMaximize(): Promise<boolean> {
-  if (!isTauri()) {
-    document.documentElement.classList.toggle("tokai-analytics-maximized");
-    return document.documentElement.classList.contains("tokai-analytics-maximized");
-  }
+  if (!isTauri()) return document.documentElement.classList.toggle(MAXIMIZED);
   const win = getCurrentWebviewWindow();
   await win.toggleMaximize();
   const maximized = await win.isMaximized();
-  document.documentElement.classList.toggle("tokai-analytics-maximized", maximized);
-  document.documentElement.classList.toggle("tokai-analytics-fullscreen", false);
+  document.documentElement.classList.toggle(MAXIMIZED, maximized);
   return maximized;
 }
 
-export async function toggleAnalyticsFullscreen(): Promise<boolean> {
-  if (!isTauri()) {
-    document.documentElement.classList.toggle("tokai-analytics-fullscreen");
-    const on = document.documentElement.classList.contains("tokai-analytics-fullscreen");
-    document.documentElement.classList.toggle("tokai-analytics-maximized", on);
-    return on;
-  }
+export async function toggleAnalyticsFullscreen(): Promise<void> {
+  if (!isTauri()) return;
   const win = getCurrentWebviewWindow();
   const next = !(await win.isFullscreen());
   await win.setFullscreen(next);
-  document.documentElement.classList.toggle("tokai-analytics-fullscreen", next);
-  document.documentElement.classList.toggle("tokai-analytics-maximized", next);
-  return next;
+  document.documentElement.classList.toggle(MAXIMIZED, next || (await win.isMaximized()));
 }
 
-/** Keep CSS in sync when the user maximizes from the OS chrome (if shown). */
-export function watchAnalyticsWindowState(onChange?: () => void): () => void {
+/** Follows maximize and full screen however they change (buttons, F11, the window manager). */
+export function watchAnalyticsWindowState(onChange: (maximized: boolean) => void): () => void {
+  document.documentElement.classList.add("tokai-analytics-mode");
   if (!isTauri()) return () => undefined;
-  let alive = true;
   const win = getCurrentWebviewWindow();
   const sync = async () => {
-    if (!alive) return;
     try {
       const [maximized, fullscreen] = await Promise.all([win.isMaximized(), win.isFullscreen()]);
-      document.documentElement.classList.toggle("tokai-analytics-maximized", maximized || fullscreen);
-      document.documentElement.classList.toggle("tokai-analytics-fullscreen", fullscreen);
-      onChange?.();
+      document.documentElement.classList.toggle(MAXIMIZED, maximized || fullscreen);
+      onChange(maximized);
     } catch {
       // ignore
     }
   };
-  const stops: Promise<() => void>[] = [win.onResized(() => void sync()), win.onMoved(() => void sync())];
+  const stop = win.onResized(() => void sync());
   void sync();
-  return () => {
-    alive = false;
-    stops.forEach((p) => void p.then((stop) => stop()));
-  };
-}
-
-/**
- * Run `action` now if the window shows, else when it first gets focus. A
- * login start waits hidden in the tray, and must not pop a window up.
- */
-export function whenShown(action: () => unknown): void {
-  const win = getCurrentWindow();
-  void win
-    .isVisible()
-    .catch(() => true)
-    .then(async (visible) => {
-      if (visible) return void action();
-      const stop = await win.onFocusChanged(({ payload: focused }) => {
-        if (!focused) return;
-        stop();
-        action();
-      });
-    });
+  return () => void stop.then((off) => off());
 }
 
 /** The panel's X: hides to the tray when there is one, otherwise quits. */

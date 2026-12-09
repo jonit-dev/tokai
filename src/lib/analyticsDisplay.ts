@@ -2,91 +2,50 @@ import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { toggleAnalyticsFullscreen } from "./windowMode";
 
-const STORAGE_KEY = "tokai.analytics.display";
-const BASE_FONT_PX = 13;
-
-export type AnalyticsDisplay = {
-  /** Multiplies root font size in Analytics (text and spacing). */
-  textScale: number;
-  /** Webview page zoom (Tauri) or CSS zoom (browser preview). */
-  pageZoom: number;
-};
-
-export const DEFAULT_ANALYTICS_DISPLAY: AnalyticsDisplay = { textScale: 1, pageZoom: 1 };
-
-const MIN_TEXT = 0.85;
-const MAX_TEXT = 1.6;
+/** Analytics page zoom (Ctrl/Cmd +, -, 0), saved on this computer. */
+const STORAGE_KEY = "tokai.analytics.zoom";
 const MIN_ZOOM = 0.75;
 const MAX_ZOOM = 2;
+const STEP = 0.1;
 
-export function clampTextScale(value: number): number {
-  return Math.min(MAX_TEXT, Math.max(MIN_TEXT, Math.round(value * 100) / 100));
-}
-
-export function clampPageZoom(value: number): number {
+export function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 100) / 100));
 }
 
-export function getStoredAnalyticsDisplay(): AnalyticsDisplay {
+export function storedZoom(): number {
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
-    if (raw && typeof raw.textScale === "number" && typeof raw.pageZoom === "number") {
-      return {
-        textScale: clampTextScale(raw.textScale),
-        pageZoom: clampPageZoom(raw.pageZoom),
-      };
-    }
+    const raw = Number(localStorage.getItem(STORAGE_KEY));
+    return Number.isFinite(raw) && raw > 0 ? clampZoom(raw) : 1;
   } catch {
-    // ignore malformed storage
+    return 1;
   }
-  return DEFAULT_ANALYTICS_DISPLAY;
 }
 
-export function storeAnalyticsDisplay(display: AnalyticsDisplay): void {
+/** Webview zoom in the app; CSS zoom in the browser preview. */
+export async function applyZoom(zoom: number): Promise<void> {
+  const root = document.documentElement;
+  if (!isTauri()) {
+    root.style.zoom = zoom === 1 ? "" : String(zoom);
+    return;
+  }
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(display));
+    await getCurrentWebviewWindow().setZoom(zoom);
+  } catch {
+    // permission or preview shell
+  }
+}
+
+async function setZoom(zoom: number): Promise<void> {
+  try {
+    localStorage.setItem(STORAGE_KEY, String(zoom));
   } catch {
     // ignore quota / private mode
   }
+  await applyZoom(zoom);
 }
 
-/** Apply text scale and page zoom while Analytics is open. */
-export async function applyAnalyticsDisplay(display: AnalyticsDisplay): Promise<void> {
-  const root = document.documentElement;
-  root.style.setProperty("--tokai-ui-scale", String(display.textScale));
-  root.style.fontSize = `${BASE_FONT_PX * display.textScale}px`;
-
-  if (isTauri()) {
-    try {
-      await getCurrentWebviewWindow().setZoom(display.pageZoom);
-    } catch {
-      // permission or preview shell
-    }
-    root.style.removeProperty("zoom");
-  } else {
-    root.style.zoom = String(display.pageZoom);
-  }
-}
-
-export function loadAnalyticsDisplay(): AnalyticsDisplay {
-  return getStoredAnalyticsDisplay();
-}
-
-export async function resetAnalyticsDisplay(): Promise<AnalyticsDisplay> {
-  const next = DEFAULT_ANALYTICS_DISPLAY;
-  storeAnalyticsDisplay(next);
-  await applyAnalyticsDisplay(next);
-  return next;
-}
-
-/** Hidden shortcuts: Ctrl/Cmd +/-/0 (zoom), F11 (fullscreen). No toolbar UI. */
-export function bindAnalyticsDisplayKeys(onChange?: (next: AnalyticsDisplay) => void): () => void {
-  const publish = async (next: AnalyticsDisplay) => {
-    storeAnalyticsDisplay(next);
-    await applyAnalyticsDisplay(next);
-    onChange?.(next);
-  };
-
+/** While Analytics shows: Ctrl/Cmd + and - zoom, Ctrl/Cmd 0 resets, F11 toggles full screen. */
+export function bindAnalyticsKeys(): () => void {
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "F11") {
       e.preventDefault();
@@ -94,19 +53,15 @@ export function bindAnalyticsDisplayKeys(onChange?: (next: AnalyticsDisplay) => 
       return;
     }
     if (!(e.ctrlKey || e.metaKey)) return;
-    const cur = getStoredAnalyticsDisplay();
-    if (e.key === "=" || e.key === "+") {
+    const step = e.key === "=" || e.key === "+" ? STEP : e.key === "-" || e.key === "_" ? -STEP : 0;
+    if (step !== 0) {
       e.preventDefault();
-      void publish({ ...cur, pageZoom: clampPageZoom(cur.pageZoom + 0.1) });
-    } else if (e.key === "-" || e.key === "_") {
-      e.preventDefault();
-      void publish({ ...cur, pageZoom: clampPageZoom(cur.pageZoom - 0.1) });
+      void setZoom(clampZoom(storedZoom() + step));
     } else if (e.key === "0") {
       e.preventDefault();
-      void resetAnalyticsDisplay().then((next) => onChange?.(next));
+      void setZoom(1);
     }
   };
-
   window.addEventListener("keydown", onKey);
   return () => window.removeEventListener("keydown", onKey);
 }

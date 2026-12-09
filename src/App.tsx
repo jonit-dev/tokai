@@ -4,7 +4,6 @@ import QuickPanel from "./components/QuickPanel";
 import AnalyticsView from "./features/analytics/AnalyticsView";
 import { createReadableFloor } from "./lib/backdrop";
 import { readStartView, resolveStartView } from "./lib/layout";
-import { applyAnalyticsDisplay, loadAnalyticsDisplay } from "./lib/analyticsDisplay";
 import {
   type Appearance,
   applyTheme,
@@ -37,6 +36,7 @@ import {
 import "./styles/tokens.css";
 import "./styles/panel.css";
 import "./styles/analytics.css";
+import "./styles/analytics-window.css";
 
 const REFRESH_INTERVAL_KEY = "tokai.refresh.ms";
 const REFRESH_OPTIONS = [
@@ -193,8 +193,6 @@ export default function App() {
 
   async function openAnalytics() {
     setView("analytics");
-    document.documentElement.classList.add("tokai-analytics-mode");
-    await applyAnalyticsDisplay(loadAnalyticsDisplay());
     await enterAnalyticsMode();
   }
 

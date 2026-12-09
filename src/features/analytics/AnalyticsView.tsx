@@ -1,7 +1,6 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import AnalyticsTitlebarButtons from "../../components/AnalyticsTitlebarButtons";
 import { ChartIcon, RefreshIcon } from "../../components/icons";
-import { applyAnalyticsDisplay, bindAnalyticsDisplayKeys, loadAnalyticsDisplay } from "../../lib/analyticsDisplay";
 import {
   ageText,
   byModel,
@@ -19,7 +18,7 @@ import { type CardId, type Layout, pinnedAnalytics, RANGE_CARDS, readLayout, sto
 import { TOOL_NAMES } from "../../lib/sessions";
 import type { Appearance } from "../../lib/theme";
 import type { AnalyticsSection, AnalyticsTab, SourceId, UsageHistory, UsageSnapshot } from "../../lib/types";
-import { dragFromBar, prepareAnalyticsWindow } from "../../lib/windowMode";
+import { dragFromBar } from "../../lib/windowMode";
 import CheckupPane from "../checkup/CheckupPane";
 import SettingsPane from "../settings/SettingsPane";
 import { Board, type CardData, cardFor } from "./AnalyticsCards";
@@ -108,9 +107,6 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
   }
 
   onMount(() => {
-    void prepareAnalyticsWindow();
-    void applyAnalyticsDisplay(loadAnalyticsDisplay());
-    onCleanup(bindAnalyticsDisplayKeys());
     void loadHistory();
     const timer = window.setInterval(() => void loadHistory(), HISTORY_REFRESH_MS);
     // Keeps "Updated 3m ago" current.
@@ -178,12 +174,7 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
           </For>
         </nav>
 
-        <div class="analytics__topbar-end">
-          <button class="analytics__back" type="button" onClick={props.onBackToPanel}>
-            Back to panel
-          </button>
-          <AnalyticsTitlebarButtons />
-        </div>
+        <AnalyticsTitlebarButtons onBackToPanel={props.onBackToPanel} />
       </header>
 
       <div class="analytics__shell">

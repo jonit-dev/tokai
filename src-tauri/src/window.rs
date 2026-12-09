@@ -12,8 +12,8 @@ use rules::{
 const MARGIN_LOGICAL: f64 = 16.0;
 const PANEL_WIDTH: f64 = 384.0;
 const PANEL_HEIGHT: f64 = 640.0;
-const ANALYTICS_WIDTH: f64 = 1280.0;
-const ANALYTICS_HEIGHT: f64 = 860.0;
+const ANALYTICS_WIDTH: f64 = 1120.0;
+const ANALYTICS_HEIGHT: f64 = 760.0;
 const ANALYTICS_MIN_WIDTH: f64 = 720.0;
 const ANALYTICS_MIN_HEIGHT: f64 = 480.0;
 
@@ -419,7 +419,7 @@ pub(crate) fn enter_analytics_mode(app: &AppHandle) -> tauri::Result<()> {
     let _ = window.set_skip_taskbar(false);
     window.set_always_on_top(false)?;
     window.set_resizable(true)?;
-    window.set_min_size(Some(LogicalSize::new(ANALYTICS_MIN_WIDTH, ANALYTICS_MIN_HEIGHT)))?;
+    let _ = window.set_min_size(Some(LogicalSize::new(ANALYTICS_MIN_WIDTH, ANALYTICS_MIN_HEIGHT)));
     let _ = window.set_max_size(None::<LogicalSize<f64>>);
     window.set_size(LogicalSize::new(ANALYTICS_WIDTH, ANALYTICS_HEIGHT))?;
     present_window(&window);
