@@ -160,6 +160,8 @@ For Codex, add `[mcp_servers.tokai]` with `command = "tokai"` and `args = ["--mc
 
 Ten themes (Tokyo Night, Catppuccin Mocha, Dracula, Nord, One Dark, Gruvbox Dark, Rosé Pine, Solarized Dark, GitHub Dark, Editorial) and adjustable translucency, in **Settings**.
 
+**Keep text readable** (on by default) raises a translucent window's opacity just enough that text keeps its contrast. On a Linux X11 session it follows the desktop around the panel; on Wayland, macOS and Windows it uses a minimum that reads on any background. Turn it off to use exactly the opacity you set.
+
 ## Supported tools
 
 | Tool | Limits | Token history |
