@@ -1,7 +1,15 @@
 /**
  * Self-check for the backdrop reader's lifecycle. Run: `node src/lib/backdropReader.check.ts` (Node 22.18+).
  */
-import { EVERY_MS, MISSES, MOVED_MS, type Readability, type Sample, startReader } from "./backdropReader.ts";
+import {
+  DEADLINE_MS,
+  EVERY_MS,
+  MISSES,
+  MOVED_MS,
+  type Readability,
+  type Sample,
+  startReader,
+} from "./backdropReader.ts";
 
 const failures: string[] = [];
 const assert = (ok: unknown, msg: string) => void (ok || failures.push(msg));
@@ -60,7 +68,9 @@ function fake(samples: Sample[], supported = true) {
     release: () => release?.(),
     /** Fires the only pending timer and lets the read finish. */
     async fire() {
-      const [[id, t]] = [...timers];
+      const first = [...timers][0];
+      if (!first) return void failures.push("expected a pending timer, found none");
+      const [id, t] = first;
       timers.delete(id);
       t.run();
       await tick();
@@ -133,7 +143,8 @@ function fake(samples: Sample[], supported = true) {
   f.hold(true);
   startReader(null, f.onFloor, f.io);
   f.wake(MOVED_MS);
-  assert(f.timers.size === 0, "a wake during a reading does not start a second one");
+  const others = [...f.timers.values()].filter((t) => t.ms !== DEADLINE_MS);
+  assert(others.length === 0 && f.calls() === 1, "a wake during a reading does not start a second one");
   f.release();
   await tick();
   assert([...f.timers.values()][0]?.ms === MOVED_MS, "the reading after a move comes soon, not after a full period");
@@ -157,6 +168,44 @@ function fake(samples: Sample[], supported = true) {
   startReader(0.5, f.onFloor, f.io);
   await tick();
   assert(!f.floors.includes(WORST), `a restart must not flash the worst case, got ${f.floors}`);
+}
+
+// A reading that never answers (stalled X server or IPC) after a low floor: a deadline counts it as
+// failed, no second native call starts while it hangs, MISSES later the floor falls back to the
+// worst case, and its late answer does not bring the old floor back.
+{
+  const f = fake([
+    { state: "ok", lo: 0, hi: 0.5 },
+    { state: "ok", lo: 0, hi: 0 },
+  ]);
+  const stop = startReader(null, f.onFloor, f.io);
+  await tick();
+  assert(last(f.floors) === 0.4, `starts from a measured low floor, got ${f.floors}`);
+  f.hold(true);
+  await f.fire(); // the periodic reading: its native call hangs
+  assert(f.calls() === 2, `one native call per reading, got ${f.calls()}`);
+  assert(f.timers.size === 1, "a hanging reading keeps a deadline timer");
+  for (let i = 0; i < MISSES; i++) {
+    await f.fire();
+    for (let w = 0; w < 3; w++) f.wake(0);
+  }
+  assert(last(f.floors) === WORST, `a hung reading must fall back to the worst case, got ${f.floors}`);
+  assert(f.calls() === 2, `no new native call while one hangs, got ${f.calls()}`);
+  f.release(); // the stale answer (black desktop) arrives late
+  await tick();
+  await tick();
+  assert(last(f.floors) === WORST, `a late answer must not lower the floor, got ${f.floors}`);
+  stop();
+  assert(f.timers.size === 0 && !f.subscribed(), "stop clears the deadline and every timer");
+}
+
+// Stop while a native call hangs: the deadline timer goes too.
+{
+  const f = fake([{ state: "ok", lo: 1, hi: 1 }]);
+  f.hold(true);
+  const stop = startReader(null, f.onFloor, f.io);
+  stop();
+  assert(f.timers.size === 0, "stop during a hanging reading leaves no timer");
 }
 
 if (failures.length) throw new Error(`backdropReader checks failed:\n${failures.join("\n")}`);

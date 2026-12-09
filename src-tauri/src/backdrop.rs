@@ -95,7 +95,7 @@ fn clip(a: Rect, b: Rect) -> Option<Rect> {
 
 /// Adds every second pixel of a 32-bit little-endian BGRX image to a gray-level histogram.
 fn add_bgrx(data: &[u8], hist: &mut [u32; 256]) {
-    for px in data.chunks_exact(4).step_by(2) {
+    for px in data.as_chunks::<4>().0.iter().step_by(2) {
         let (b, g, r) = (f64::from(px[0]), f64::from(px[1]), f64::from(px[2]));
         let gray = (0.2126 * r + 0.7152 * g + 0.0722 * b)
             .round()
@@ -125,6 +125,9 @@ fn gray_range(hist: &[u32; 256]) -> Option<(f64, f64)> {
 }
 
 /// Reads the desktop around Tokai's window. Blocking: call off the main thread.
+/// X11 replies have no timeout and cannot be cancelled. A stalled X server
+/// holds at most one worker here: the lock makes every other call return
+/// `Unknown` at once, and the panel starts no new call while one hangs.
 pub(crate) fn sample(app: &AppHandle) -> Backdrop {
     #[cfg(target_os = "linux")]
     {

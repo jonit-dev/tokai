@@ -25,6 +25,8 @@ export const EVERY_MS = 3000;
 export const MOVED_MS = 400;
 /** Failed readings in a row before the floor falls back to "any desktop". */
 export const MISSES = 3;
+/** A reading with no answer by then counts as failed (a stalled X server or IPC never answers). */
+export const DEADLINE_MS = 1500;
 
 /**
  * Keeps translucent text readable: reads the desktop around the window when the
@@ -43,6 +45,25 @@ export function startReader(start: number | null, onFloor: (floor: number) => vo
   let misses = 0;
   /** An event asked for a reading while one ran: read again right after it. */
   let pending = false;
+  /** A native call has not answered yet. It cannot be cancelled, so no second one starts beside it. */
+  let nativeBusy = false;
+  let deadline: unknown;
+
+  /** One reading, failed after DEADLINE_MS; a late answer is dropped (the race has settled). */
+  const sampleWithDeadline = (): Promise<Sample> => {
+    if (nativeBusy) return Promise.resolve({ state: "unknown" });
+    nativeBusy = true;
+    const call = io
+      .sample()
+      .catch((): Sample => ({ state: "unknown" }))
+      .finally(() => {
+        nativeBusy = false;
+      });
+    const late = new Promise<Sample>((resolve) => {
+      deadline = io.setTimer(() => resolve({ state: "unknown" }), DEADLINE_MS);
+    });
+    return Promise.race([call, late]).finally(() => io.clearTimer(deadline));
+  };
 
   const publish = (backdrop: Backdrop | undefined) => {
     const next = settleFloor(floor, io.floorFor(backdrop));
@@ -77,7 +98,7 @@ export function startReader(start: number | null, onFloor: (floor: number) => vo
       return;
     }
     reading = true;
-    const sample = await io.sample().catch((): Sample => ({ state: "unknown" }));
+    const sample = await sampleWithDeadline();
     reading = false;
     if (stopped) return;
     handle(sample);
@@ -98,6 +119,7 @@ export function startReader(start: number | null, onFloor: (floor: number) => vo
   return () => {
     stopped = true;
     io.clearTimer(timer);
+    io.clearTimer(deadline);
     unsubscribe();
   };
 }
