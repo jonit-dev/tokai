@@ -353,15 +353,21 @@ pub(crate) fn reposition_panel(app: &AppHandle) -> tauri::Result<()> {
     position_bottom_right(&window)
 }
 
-/// Resize the compact panel to content height and keep it bottom-right.
+/// Resize the compact panel to content height without moving it to another monitor.
 pub(crate) fn fit_panel_height(app: &AppHandle, height: f64) -> tauri::Result<()> {
     let Some(window) = app.get_webview_window("main") else {
         return Ok(());
     };
+    if in_analytics() {
+        return Ok(());
+    }
 
     let clamped = height.clamp(380.0, 900.0);
     LAST_FIT_HEIGHT.store(clamped.to_bits(), Ordering::SeqCst);
     log!("[tokai] fit_panel_height -> {clamped:.0}");
+
+    let pos_before = window.outer_position()?;
+    let size_before = window.outer_size()?;
 
     // GTK ignores set_size while resizable=false on some builds; flip briefly.
     let _ = window.set_resizable(true);
@@ -381,17 +387,20 @@ pub(crate) fn fit_panel_height(app: &AppHandle, height: f64) -> tauri::Result<()
     }
 
     let _ = window.set_resizable(false);
-    if let Ok(size) = window.outer_size() {
-        log!(
-            "[tokai] fit_panel_height applied outer={}x{}",
-            size.width,
-            size.height
-        );
+    let size_after = window.outer_size()?;
+    // GTK and some WMs resize from the top-left; keep the bottom edge fixed so
+    // tab changes on a secondary monitor do not yank the panel to the primary.
+    let y = rules::bottom_anchored_y(pos_before.y, size_before.height, size_after.height);
+    if y != pos_before.y {
+        window.set_position(PhysicalPosition::new(pos_before.x, y))?;
     }
-    // GTK grows/shrinks from the top-left; re-anchor bottom-right now and
-    // again after the size settles so tab height changes stay parked.
-    let _ = position_bottom_right(&window);
-    schedule_reposition(window, "panel");
+    log!(
+        "[tokai] fit_panel_height applied outer={}x{} at ({},{})",
+        size_after.width,
+        size_after.height,
+        pos_before.x,
+        y
+    );
     Ok(())
 }
 

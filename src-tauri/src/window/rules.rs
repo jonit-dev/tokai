@@ -53,6 +53,11 @@ pub(super) fn show_route(analytics: bool, height_px: u32, scale: f64) -> ShowRou
     }
 }
 
+/// After a height-only resize, move the window so its bottom edge stays put.
+pub(super) fn bottom_anchored_y(y: i32, old_height: u32, new_height: u32) -> i32 {
+    y + old_height as i32 - new_height as i32
+}
+
 /// Height for `enter_panel_mode`: the panel's last fitted height, or the 640
 /// default before the first fit (`fit_panel_height` clamps to 380..=900).
 pub(super) fn panel_mode_height(last_fit: f64) -> f64 {
@@ -135,8 +140,8 @@ pub(super) fn rounded_rect_rows(
 #[cfg(test)]
 mod tests {
     use super::{
-        bottom_right_target, focus_action, panel_mode_height, rounded_rect_rows, show_route,
-        FocusAction, ShowRoute, PANEL_HEIGHT,
+        bottom_anchored_y, bottom_right_target, focus_action, panel_mode_height, rounded_rect_rows,
+        show_route, FocusAction, ShowRoute, PANEL_HEIGHT,
     };
 
     #[test]
@@ -200,6 +205,12 @@ mod tests {
         assert_eq!(show_route(false, 1800, 2.0), ShowRoute::KeepPanel);
         assert_eq!(show_route(false, 640, 1.0), ShowRoute::KeepPanel);
         assert_eq!(show_route(false, 0, 1.0), ShowRoute::ResetPanel);
+    }
+
+    #[test]
+    fn bottom_anchor_keeps_the_lower_edge_when_height_shrinks() {
+        assert_eq!(bottom_anchored_y(100, 640, 520), 220);
+        assert_eq!(bottom_anchored_y(100, 520, 640), 100 - 120);
     }
 
     #[test]
