@@ -145,7 +145,7 @@ pub(super) fn forget_menu(tray: &str) {
     login_items().remove(tray);
 }
 
-/// Windows and macOS report clicks; Linux trays only open the menu.
+/// A left click toggles the panel (Linux: the SNI Activate call).
 pub(super) fn on_click(tray: &TrayIcon, event: &TrayIconEvent) {
     if let TrayIconEvent::Click {
         button: MouseButton::Left,

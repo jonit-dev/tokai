@@ -19,7 +19,9 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 # macos-private-api: transparent windows on macOS (translucency). A no-op elsewhere; tauri-build
 # checks it against app.macOSPrivateApi, which is therefore set for every platform.
-tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
+# linux-ksni: the Linux tray speaks StatusNotifierItem over D-Bus itself, so
+# trays show a hover tooltip (title + text) and report left clicks.
+tauri = { version = "2", features = ["tray-icon", "macos-private-api", "linux-ksni"] }
 tauri-plugin-global-shortcut = "2.4.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -52,8 +54,6 @@ libc = "0.2"
 gtk = "0.19"
 # Asks the session bus whether a tray host is running (already in the tree).
 zbus = "5"
-# Sets each ring's SNI title, which KDE and GNOME show on hover (tray-icon has no Linux tooltip; already in the tree).
-libappindicator = "0.10"
 # Reads the desktop around the panel for readable translucency on X11 sessions (already in the tree).
 x11rb = "0.13"
 keyring = { version = "3.6", default-features = false, features = ["sync-secret-service", "crypto-rust"] }

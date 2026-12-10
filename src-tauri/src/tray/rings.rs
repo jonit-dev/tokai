@@ -1,6 +1,6 @@
 //! One tray icon per tool (Settings → Tray): a usage ring the panel draws,
-//! with a hover card (`tip.rs`, Windows and macOS) and the tool's limits as
-//! greyed-out lines at the top of its menu (Linux trays report no hover).
+//! with a hover card (`tip.rs`, Windows and macOS; on Linux the card's text
+//! is the item's tooltip) and the tool's limits atop its menu, greyed out.
 //!
 //! While any ring shows, the Tokai icon hides; an empty list brings it back.
 //! Runs on the main thread (a sync command), and touches a tray only when its
@@ -154,19 +154,16 @@ pub(crate) fn set_rings(app: &AppHandle, rings: Vec<Ring>, card: serde_json::Val
     }
 }
 
-/// Linux trays get no tooltip from tray-icon, but KDE and GNOME show an
-/// item's SNI title on hover, so the card's text goes there.
+/// Linux trays show the card as the item's tooltip on hover: the first line
+/// as its title, the tool rows below it.
 #[cfg(target_os = "linux")]
 fn set_hover(app: &AppHandle, tool: &str, text: &str) {
     let Some(tray) = app.tray_by_id(&tray_id(tool)) else {
         return;
     };
-    let text = text.to_string();
-    let _ = tray.with_inner_tray_icon(move |inner| {
-        // SAFETY: tray-icon owns the indicator for as long as the tray lives,
-        // and this closure runs on the main thread, where tray-icon uses it too.
-        unsafe { (*inner.app_indicator().cast_mut()).set_title(&text) }
-    });
+    let (title, rows) = text.split_once('\n').unwrap_or((text, ""));
+    let _ = tray.set_title(Some(title));
+    let _ = tray.set_tooltip(Some(rows));
 }
 
 /// Windows and macOS hover shows the card window (`tip.rs`) instead.

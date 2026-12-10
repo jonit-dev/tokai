@@ -1,4 +1,4 @@
-//! What the tray shows: the tooltip (Windows, macOS), the status line at the
+//! What the tray shows: the tooltip, the status line at the
 //! top of the Linux tray menu, and the warning dot on the icon.
 //!
 //! Called after every refresh, so it only touches the tray when something
@@ -15,8 +15,8 @@ use super::{tray_mode, TRAY_ID};
 
 static ICONS: OnceLock<(Image<'static>, Image<'static>)> = OnceLock::new();
 
-/// Linux trays never show the tooltip (the tray library cannot set one there),
-/// so the same figures are the menu's first line, greyed out.
+/// Not every Linux tray host shows the tooltip, so the same figures are also
+/// the menu's first line, greyed out.
 #[cfg(target_os = "linux")]
 static STATUS_ITEM: OnceLock<MenuItem<tauri::Wry>> = OnceLock::new();
 

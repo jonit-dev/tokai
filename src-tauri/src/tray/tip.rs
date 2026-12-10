@@ -1,6 +1,6 @@
 //! The hover card over the tool rings (Windows, macOS): "Tokai: Codex alert"
 //! and a colored row per tool, in a small borderless window next to the icon.
-//! Linux trays report no hover, so there the rows are the ring's menu lines.
+//! Linux trays report no hover, so there the card's text is the ring's tooltip.
 //!
 //! The panel sends the card (`set_tray_rings`); the card page (`?view=tip`)
 //! reads it with `tray_tip`, draws it, then calls `place_tray_tip` with its

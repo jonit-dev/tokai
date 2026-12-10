@@ -21,7 +21,7 @@ export type TrayRing = {
   tone: Tone;
   /** The tool's row in the hover card, after its name: "over today's budget (Weekly 62% of 43%)". */
   summary: string;
-  /** Every limit, for the ring's tray menu (Linux trays report no hover). */
+  /** Every limit, for the ring's tray menu (Linux). */
   lines: string[];
 };
 
@@ -30,7 +30,7 @@ export type TrayTip = {
   title: string;
   alert: boolean;
   rows: { tone: Tone; text: string }[];
-  /** The card as plain text, for Linux trays, which show it on hover (the item's title). */
+  /** The card as plain text, for Linux trays, which show it on hover (the item's tooltip). */
   text: string;
 };
 
