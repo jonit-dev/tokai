@@ -1,27 +1,16 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
-import { burnNow, projectWeekly, spanText, type Weekly, weeklyCurve, weeklyOf } from "../../lib/burn";
-import { compact } from "../../lib/history";
+import { createMemo, For, Show } from "solid-js";
+import { liveLimits, projectAverage, projectWeekly, type Weekly, weeklyCurve } from "../../lib/burn";
 import type { HourBucket, ProviderUsage, SourceId, UsageHistory } from "../../lib/types";
 import ActiveAgents from "./ActiveAgents";
 import AgentPeaks from "./AgentPeaks";
+import BurnGauge from "./BurnGauge";
+import { limitColor, limitName, when } from "./liveShared";
 import "../../styles/live.css";
 
-const HOUR = 3600;
-/** Most day lines the weekly quota chart draws. */
+/** Most day lines the quota chart draws (a monthly plan spans a month). */
 const MAX_DAYS = 31;
-
-/** "Sun 11:54" in the user's locale, 24-hour clock. */
-function when(unixSecs: number): string {
-  return new Date(unixSecs * 1000).toLocaleString(undefined, {
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-}
-
-/** A source's line and swatch color. New sources set `--series-<id>` beside the others. */
-const seriesColor = (source: string) => `var(--series-${source}, var(--tokai-accent))`;
+/** Most day labels under the quota chart; a month labels every few days. */
+const MAX_DAY_LABELS = 10;
 
 type LiveCardProps = {
   card: "burn" | "weekly-quota" | "active-agents" | "agent-peaks";
@@ -35,7 +24,11 @@ type LiveCardProps = {
 
 /** One card of the live picture of the plan: burn-rate gauge, weekly quota chart, active agents or agent peaks. */
 export default function LiveCard(props: LiveCardProps) {
-  const weeklies = createMemo(() => props.providers.map((p) => weeklyOf(p)).filter((w): w is Weekly => w !== null));
+  // All sources keeps the weekly calendar: Cursor's month-long windows would squeeze every
+  // weekly line into a quarter of the chart. They show with Cursor picked in the sidebar.
+  const weeklies = createMemo(() =>
+    props.providers.flatMap(liveLimits).filter((w) => props.source !== "all" || !w.meterOnly),
+  );
   const nowSecs = () => props.now / 1000;
   const buckets = () => props.history?.buckets ?? [];
   return (
@@ -56,133 +49,6 @@ export default function LiveCard(props: LiveCardProps) {
   );
 }
 
-// --- Burn-rate gauge ------------------------------------------------------
-
-const G = { w: 240, h: 138, cx: 120, cy: 118, r: 92 };
-
-/** A point on the gauge arc at `f` of the way from the left end (0) to the right end (1). */
-function polar(f: number, r: number): [number, number] {
-  const angle = Math.PI * (1 - f);
-  return [G.cx + r * Math.cos(angle), G.cy - r * Math.sin(angle)];
-}
-
-function arc(from: number, to: number, r = G.r): string {
-  const [x0, y0] = polar(from, r);
-  const [x1, y1] = polar(to, r);
-  return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
-}
-
-function BurnGauge(props: { weeklies: Weekly[]; buckets: HourBucket[]; now: number }) {
-  const [picked, setPicked] = createSignal<string | null>(null);
-  const weekly = createMemo(() => props.weeklies.find((w) => w.source === picked()) ?? props.weeklies[0] ?? null);
-  const burn = createMemo(() => {
-    const w = weekly();
-    return w ? burnNow(props.buckets, w, props.now) : null;
-  });
-  const geometry = createMemo(() => {
-    const b = burn();
-    if (!b) return null;
-    const max = Math.max(b.idealPct * 3, b.ratePct * 1.15, 0.01);
-    const fill = Math.min(1, b.ratePct / max);
-    return { fill, ideal: Math.min(1, b.idealPct / max) };
-  });
-  const tone = () => {
-    const m = burn()?.multiple ?? 0;
-    return m > 2 ? "var(--tokai-bad)" : m > 1 ? "var(--tokai-warn)" : "var(--tokai-good)";
-  };
-  const pct = (n: number) => (n >= 10 ? n.toFixed(1) : n.toFixed(2));
-
-  return (
-    <>
-      <div class="live__head">
-        <div>
-          <h2 class="card__title">Burn rate</h2>
-          <p class="live__sub">Weekly limit, last hour · estimated</p>
-        </div>
-        <Show when={props.weeklies.length > 1}>
-          <select
-            class="live__select"
-            aria-label="Provider"
-            value={weekly()?.source}
-            onChange={(e) => setPicked(e.currentTarget.value)}
-          >
-            <For each={props.weeklies}>{(w) => <option value={w.source}>{w.name}</option>}</For>
-          </select>
-        </Show>
-      </div>
-      <Show when={weekly()} fallback={<p class="chart-empty">No weekly limit to measure against.</p>}>
-        {(w) => (
-          <Show
-            when={burn()}
-            fallback={
-              <p class="chart-empty">
-                {w().limit.usedPercent >= 100
-                  ? "Limit reached."
-                  : "No measured tokens in this window yet, so the burn cannot be estimated."}
-              </p>
-            }
-          >
-            {(b) => (
-              <div class="gauge">
-                <svg
-                  class="gauge__svg"
-                  viewBox={`0 0 ${G.w} ${G.h}`}
-                  role="img"
-                  aria-label={`Estimated burn ${pct(b().ratePct)} percent per hour, ideal ${pct(b().idealPct)}`}
-                >
-                  <path class="gauge__track" d={arc(0, 1)} />
-                  <Show when={geometry()!.fill > 0.004}>
-                    <path class="gauge__fill" d={arc(0, geometry()!.fill)} style={{ stroke: tone() }} />
-                  </Show>
-                  <line
-                    class="gauge__ideal"
-                    x1={polar(geometry()!.ideal, G.r - 11)[0]}
-                    y1={polar(geometry()!.ideal, G.r - 11)[1]}
-                    x2={polar(geometry()!.ideal, G.r + 11)[0]}
-                    y2={polar(geometry()!.ideal, G.r + 11)[1]}
-                  />
-                  <text
-                    class="gauge__label"
-                    x={polar(geometry()!.ideal, G.r + 17)[0]}
-                    y={polar(geometry()!.ideal, G.r + 17)[1] + 3}
-                    text-anchor={geometry()!.ideal < 0.4 ? "end" : geometry()!.ideal > 0.6 ? "start" : "middle"}
-                  >
-                    ideal
-                  </text>
-                  <line
-                    class="gauge__needle"
-                    x1={G.cx}
-                    y1={G.cy}
-                    x2={polar(geometry()!.fill, G.r - 16)[0]}
-                    y2={polar(geometry()!.fill, G.r - 16)[1]}
-                  />
-                  <circle class="gauge__hub" cx={G.cx} cy={G.cy} r="5" />
-                </svg>
-                <div class="gauge__value">
-                  {pct(b().ratePct)}
-                  <span> %/h</span>
-                </div>
-                <div class="gauge__ideal-text">
-                  ideal {pct(b().idealPct)} %/h · {compact(b().tokensPerHour)} tokens/h
-                </div>
-                <Show when={b().multiple !== null}>
-                  <div class="gauge__pill" style={{ color: tone() }}>
-                    {b().multiple! >= 10 ? Math.round(b().multiple!) : b().multiple!.toFixed(1)}× the sustainable pace
-                  </div>
-                </Show>
-                <p class="gauge__foot">
-                  Ideal pace to the weekly reset {when(w().end)} ({spanText(b().hoursLeft * HOUR)} left). Scaled from{" "}
-                  {w().limit.usedPercent}% used and the tokens measured this week.
-                </p>
-              </div>
-            )}
-          </Show>
-        )}
-      </Show>
-    </>
-  );
-}
-
 // --- Weekly quota chart ---------------------------------------------------
 
 const C = { w: 640, h: 260, l: 38, r: 14, t: 12, b: 28 };
@@ -198,10 +64,13 @@ type Line = {
 function WeeklyQuota(props: { weeklies: Weekly[]; buckets: HourBucket[]; now: number }) {
   const lines = createMemo<Line[]>(() =>
     props.weeklies.map((weekly) => {
-      const projection = projectWeekly(props.buckets, weekly, props.now);
+      // Meter-only limits (Cursor's pools) share one token record: no curve, the meter's average.
+      const projection = weekly.meterOnly
+        ? projectAverage(weekly.limit, props.now)
+        : projectWeekly(props.buckets, weekly, props.now);
       return {
         weekly,
-        curve: weeklyCurve(props.buckets, weekly, props.now),
+        curve: weekly.meterOnly ? null : weeklyCurve(props.buckets, weekly, props.now),
         endAt: projection?.endAt ?? null,
         endPct: projection?.endPct ?? weekly.limit.usedPercent,
         runsOutAt: projection?.runsOutAt ?? null,
@@ -225,6 +94,7 @@ function WeeklyQuota(props: { weeklies: Weekly[]; buckets: HourBucket[]; now: nu
     }
     return out;
   });
+  const labelEvery = () => Math.ceil(days().length / MAX_DAY_LABELS);
   const dayLabel = (t: number) =>
     new Date(t * 1000).toLocaleDateString(undefined, { weekday: "short", day: "numeric" });
   const path = (points: [number, number][]) =>
@@ -234,16 +104,16 @@ function WeeklyQuota(props: { weeklies: Weekly[]; buckets: HourBucket[]; now: nu
     <>
       <div class="live__head">
         <div>
-          <h2 class="card__title">Weekly quota</h2>
-          <p class="live__sub">Each provider's weekly limit on one calendar and one 0–100% scale · estimated</p>
+          <h2 class="card__title">Quota</h2>
+          <p class="live__sub">Each limit on one calendar and one 0–100% scale · estimated</p>
         </div>
       </div>
-      <Show when={props.weeklies.length} fallback={<p class="chart-empty">No weekly limits to draw.</p>}>
+      <Show when={props.weeklies.length} fallback={<p class="chart-empty">No limits with a reset window to draw.</p>}>
         <svg
           class="quota"
           viewBox={`0 0 ${C.w} ${C.h}`}
           role="img"
-          aria-label="Estimated weekly quota used per provider, with the pace that would last to the reset and a projection"
+          aria-label="Estimated quota used per limit, with the pace that would last to the reset and a projection"
         >
           <For each={[0, 25, 50, 75, 100]}>
             {(g) => (
@@ -256,19 +126,21 @@ function WeeklyQuota(props: { weeklies: Weekly[]; buckets: HourBucket[]; now: nu
             )}
           </For>
           <For each={days()}>
-            {(t) => (
+            {(t, i) => (
               <>
                 <line class="quota__day" x1={x(t)} x2={x(t)} y1={C.t} y2={C.h - C.b} />
-                <text class="quota__tick" x={x(t)} y={C.h - 9} text-anchor="middle">
-                  {dayLabel(t)}
-                </text>
+                <Show when={i() % labelEvery() === 0}>
+                  <text class="quota__tick" x={x(t)} y={C.h - 9} text-anchor="middle">
+                    {dayLabel(t)}
+                  </text>
+                </Show>
               </>
             )}
           </For>
           <line class="quota__now" x1={x(props.now)} x2={x(props.now)} y1={C.t} y2={C.h - C.b} />
           <For each={lines()}>
-            {(line) => {
-              const color = seriesColor(line.weekly.source);
+            {(line, i) => {
+              const color = limitColor(props.weeklies, i());
               const used = line.weekly.limit.usedPercent;
               return (
                 <g style={{ color }}>
@@ -310,12 +182,15 @@ function WeeklyQuota(props: { weeklies: Weekly[]; buckets: HourBucket[]; now: nu
         </svg>
         <ul class="quota__legend">
           <For each={lines()}>
-            {(line) => (
+            {(line, i) => (
               <li>
-                <span class="quota__swatch" style={{ background: seriesColor(line.weekly.source) }} />
-                <strong>{line.weekly.name}</strong> {line.weekly.limit.usedPercent}% ·{" "}
+                <span class="quota__swatch" style={{ background: limitColor(props.weeklies, i()) }} />
+                <strong>{limitName(line.weekly)}</strong> {line.weekly.limit.usedPercent}% ·{" "}
                 {line.runsOutAt ? `runs out ${when(line.runsOutAt)}` : `resets ${when(line.weekly.end)}`}
-                <Show when={!line.curve}>
+                <Show when={line.weekly.meterOnly}>
+                  <span class="quota__note"> · estimated from the meter</span>
+                </Show>
+                <Show when={!line.curve && !line.weekly.meterOnly}>
                   <span class="quota__note"> · no measured tokens this week</span>
                 </Show>
               </li>
@@ -326,11 +201,18 @@ function WeeklyQuota(props: { weeklies: Weekly[]; buckets: HourBucket[]; now: nu
           <span>
             <i class="quota__key quota__key--even" /> even pace
           </span>
+          <Show when={lines().some((l) => l.curve)}>
+            <span>
+              <i class="quota__key quota__key--curve" /> estimated used
+            </span>
+          </Show>
           <span>
-            <i class="quota__key quota__key--curve" /> estimated used
-          </span>
-          <span>
-            <i class="quota__key quota__key--projection" /> projection at the last 24 h
+            <i class="quota__key quota__key--projection" />{" "}
+            {lines().every((l) => l.weekly.meterOnly)
+              ? "projection at the average so far"
+              : lines().some((l) => l.weekly.meterOnly)
+                ? "projection at the last 24 h (the average so far for meter-only limits)"
+                : "projection at the last 24 h"}
           </span>
         </p>
       </Show>

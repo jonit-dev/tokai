@@ -100,7 +100,7 @@ Analytics is a normal window: resize it, or use the minimize, maximize and close
 <table>
   <tr>
     <td width="50%"><strong>Usage</strong>: tokens by day or hour, share by tool, top models, when you work, and your live limits.</td>
-    <td width="50%"><strong>Live</strong>: burn rate against the sustainable pace, a weekly quota chart with a run-out projection, and the sessions active in the last 30 minutes. Sessions are flagged when their context is over target (Claude 400k, Codex 300k, OpenCode 128k, Antigravity 256k), they run 12 hours or more, they read 100+ files and logs themselves, get 50+ wakeups, or run 200+ turns per prompt; click a flag to copy a fix prompt. Each session lists its subagents and their models, you can rename it, and a chart shows the most sessions you ran at once each day.</td>
+    <td width="50%"><strong>Live</strong>: burn rate against the sustainable pace, a quota chart with a run-out projection for every weekly limit and each of Cursor's limits (from the meter alone), and the sessions active in the last 30 minutes. Sessions are flagged when their context is over target (Claude 400k, Codex 300k, OpenCode 128k, Antigravity 256k), they run 12 hours or more, they read 100+ files and logs themselves, get 50+ wakeups, or run 200+ turns per prompt; click a flag to copy a fix prompt. Each session lists its subagents and their models, you can rename it, and a chart shows the most sessions you ran at once each day.</td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/analytics.png" alt="Analytics, Usage view"></td>

@@ -3,7 +3,9 @@
  * Prints "burn checks passed" or throws on the first failure.
  */
 import {
+  burnAverage,
   burnNow,
+  liveLimits,
   projectAverage,
   projectLimit,
   projectWeekly,
@@ -82,9 +84,32 @@ const monthly = {
 };
 check(weeklyOf({ ...provider, limits: [monthly, groups[0]] }) === null, "a monthly plan has no weekly fallback");
 
+// Live draws a weekly provider's one weekly limit, unchanged.
+check(liveLimits(provider).length === 1 && liveLimits(provider)[0].limit === weeklyLimit, "weekly provider: one limit");
+check(!liveLimits(provider)[0].meterOnly, "a weekly limit keeps its measured curve");
+// A monthly plan draws each windowed row from its meter; money rows and rows with no window are left out.
+{
+  const spend: UsageLimit = { ...monthly, label: "On-demand", detail: "$12.00 / $50.00" };
+  const loose: UsageLimit = { label: "Requests", usedPercent: 10, resetsIn: "" };
+  const cursor = { ...provider, source: "cursor" as const, limits: [monthly, groups[0], spend, loose] };
+  const live = liveLimits(cursor);
+  check(live.length === 2, `monthly plan: every windowed limit, got ${live.map((l) => l.limit.label)}`);
+  check(
+    live.every((l) => l.meterOnly),
+    "monthly plan limits are meter-only",
+  );
+  check(live[0].start === start && live[0].end === start + 30 * DAY, "a limit keeps its own window");
+  // 40% used 3 days into 30: 40/72 %/h against 60% over the 27 days left.
+  const avg = burnAverage({ ...live[0], limit: { ...monthly, usedPercent: 40 } }, now)!;
+  near(avg.ratePct, 40 / 72, 1e-9, "meter burn %/h");
+  near(avg.idealPct, 60 / (27 * 24), 1e-9, "meter ideal %/h");
+  check(avg.tokensPerHour === null, "a meter burn counts no tokens");
+  check(burnAverage({ ...live[0], limit: { ...monthly, usedPercent: 0 } }, now) === null, "nothing used, no gauge");
+}
+
 // Calibration: 7500 tokens measured = 60%, so 400 tokens in the last hour = 3.2 %/h.
 const burn = burnNow(buckets, w, now)!;
-near(burn.tokensPerHour, 400, 1e-6, "tokens per hour");
+near(burn.tokensPerHour!, 400, 1e-6, "tokens per hour");
 near(burn.ratePct, 3.2, 1e-9, "burn %/h");
 // Ideal: 40% left over 96 h.
 near(burn.idealPct, 40 / 96, 1e-9, "ideal %/h");
@@ -95,7 +120,7 @@ const midHour = now + 20 * 60;
 // At 12:20 the window starts at 11:15, so a burst in the 11:00 slot (80 minutes ago) is left out.
 const eightyMinutesAgo = bucket(now - HOUR, 50_000);
 const late = burnNow([...buckets, eightyMinutesAgo], w, midHour)!;
-check(late.tokensPerHour < 1_000, "a slot 80 minutes back is outside the last hour");
+check(late.tokensPerHour! < 1_000, "a slot 80 minutes back is outside the last hour");
 check(burnNow(buckets, { ...w, limit: { ...weeklyLimit, usedPercent: 0 } }, now) === null, "0% used, no calibration");
 
 // The curve starts at 0, ends at the live meter, and never decreases.

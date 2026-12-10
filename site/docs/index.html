@@ -195,21 +195,23 @@
             </figure>
 
             <h4>Burn rate</h4>
-            <p>How fast you are using a weekly limit, against the pace that would last exactly until it resets. With more than one tool on a weekly limit, pick the tool at the top right.</p>
+            <p>How fast you are using a weekly limit, against the pace that would last exactly until it resets. With more than one limit to show, pick one at the top right.</p>
             <ul>
               <li><strong>%/h</strong> is your current use of the limit per hour. Tokai measures your tokens over the last hour or so and converts them to percent with the ratio between the limit's live percent and the tokens it measured since the week started.</li>
               <li><strong>ideal</strong> is what is left divided by the hours to the reset.</li>
               <li>The chip, such as <strong>“4.1× the sustainable pace”</strong>, is the one divided by the other: green at or under 1×, yellow above, red above 2×.</li>
             </ul>
-            <p>It is an estimate, labelled as one. Cursor bills monthly, so it has no burn rate here.</p>
+            <p>It is an estimate, labelled as one.</p>
+            <p><strong>Cursor</strong> bills monthly and has several limits (Cursor models, Other models, Grok Bot weekly), each picked on its own. Cursor's records do not say which limit a token counted against, so its gauge comes from the meter alone: <strong>%/h</strong> is the average since the limit's window began, with no tokens per hour.</p>
 
-            <h4>Weekly quota</h4>
-            <p>Every tool's weekly limit on one calendar, 0 to 100%:</p>
+            <h4>Quota</h4>
+            <p>Every tool's weekly limit, and each of Cursor's limits, on one calendar, 0 to 100%:</p>
             <ul>
               <li>a thin <strong>even pace</strong> line from the start of the week to 100% at the reset;</li>
               <li>the <strong>estimated used</strong> curve, from your measured tokens, ending at the live percent;</li>
               <li>a dashed <strong>projection</strong> at the pace of the last 24 hours. If it reaches 100% before the reset, the legend says when it <strong>runs out</strong>; otherwise it says when the limit <strong>resets</strong>.</li>
             </ul>
+            <p>Cursor's limits run on their own windows (a month for the plan, a week for Grok Bot) and are drawn from the meter alone: no estimated used curve, and the projection follows the average so far. The legend marks them <strong>estimated from the meter</strong>. They show with Cursor picked in the sidebar; All Sources keeps the weekly calendar.</p>
 
             <h4 id="active-agents">Active agents</h4>
             <p>Sessions with a turn in the last 30 minutes, for Claude Code, Codex, OpenCode and Antigravity (Cursor does not record sessions). The list refreshes every 30 seconds.</p>

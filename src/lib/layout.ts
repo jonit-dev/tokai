@@ -182,7 +182,7 @@ export const CARD_TITLES: Record<CardId, string> = {
   heatmap: "When you work",
   "limits-now": "Limits now",
   burn: "Burn rate",
-  "weekly-quota": "Weekly quota",
+  "weekly-quota": "Quota",
   "active-agents": "Active agents",
   "agent-peaks": "Agent peaks",
   models: "Models table",
