@@ -18,7 +18,7 @@ static ICONS: OnceLock<(Image<'static>, Image<'static>)> = OnceLock::new();
 /// Linux trays never show the tooltip (the tray library cannot set one there),
 /// so the same figures are the menu's first line, greyed out.
 #[cfg(target_os = "linux")]
-static STATUS_ITEM: OnceLock<MenuItem<tauri::Wry>> = OnceLock::new();
+static STATUS_ITEM: Mutex<Option<MenuItem<tauri::Wry>>> = Mutex::new(None);
 
 /// What the tray shows now, and the dot the last refresh asked for.
 struct Shown {
@@ -43,7 +43,19 @@ fn shown() -> std::sync::MutexGuard<'static, Shown> {
 
 #[cfg(target_os = "linux")]
 pub(super) fn set_menu_item(item: MenuItem<tauri::Wry>) {
-    let _ = STATUS_ITEM.set(item);
+    *STATUS_ITEM.lock().unwrap_or_else(|e| e.into_inner()) = Some(item);
+}
+
+/// A new icon starts blank: show it the last figures and dot asked for.
+pub(super) fn reapply(app: &AppHandle) {
+    let (tooltip, menu, want) = {
+        let mut now = shown();
+        now.dot = None;
+        (now.tooltip.take(), now.menu.take(), now.wanted_dot)
+    };
+    if let (Some(tooltip), Some(menu), Some(want)) = (tooltip, menu, want) {
+        set_status(app, &tooltip, &menu, want);
+    }
 }
 
 /// The tooltip ("Tokai" and a line per tool, at most 127 units, which the
@@ -51,6 +63,11 @@ pub(super) fn set_menu_item(item: MenuItem<tauri::Wry>) {
 /// Runs on the main thread (a sync command).
 pub(crate) fn set_status(app: &AppHandle, tooltip: &str, menu: &str, warn: bool) {
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        // No icon now (turned off in Settings): keep the figures for `reapply`.
+        let mut now = shown();
+        now.tooltip = Some(tooltip.to_string());
+        now.menu = Some(menu.to_string());
+        now.wanted_dot = Some(warn);
         return;
     };
     let mut now = shown();
@@ -60,7 +77,11 @@ pub(crate) fn set_status(app: &AppHandle, tooltip: &str, menu: &str, warn: bool)
     }
     if now.menu.as_deref() != Some(menu) {
         #[cfg(target_os = "linux")]
-        if let Some(item) = STATUS_ITEM.get() {
+        if let Some(item) = STATUS_ITEM
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+        {
             let _ = item.set_text(menu);
         }
         now.menu = Some(menu.to_string());

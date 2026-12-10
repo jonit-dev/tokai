@@ -142,8 +142,8 @@ export default function App() {
     });
   });
 
-  // Tray mode: the X hides to the tray instead of quitting. Re-checked when
-  // the window gains focus, since a tray extension can be turned on or off.
+  // Tray mode: the X hides to the tray instead of quitting. Re-checked on focus (a tray
+  // extension can come and go) and when Settings turns the icon on or off.
   const [trayMode, setTrayMode] = createSignal(false);
   onMount(() => {
     const check = () => void getTrayMode().then(setTrayMode);
@@ -154,6 +154,7 @@ export default function App() {
     const stops = [
       listen("tray-refresh", () => void refreshSnapshot()),
       listen("tray-open-analytics", () => void openAnalytics()),
+      listen("tray-mode-changed", check),
     ];
     onCleanup(() => stops.forEach((stop) => void stop.then((unlisten) => unlisten())));
   });
