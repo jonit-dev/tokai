@@ -162,8 +162,8 @@ export default function App() {
   createEffect(() => {
     const current = snapshot();
     if (current.pending?.length || !current.providers.length || isBrowserPreview) return;
-    const { tooltip, warn } = trayStatus(current);
-    void setTrayStatus(tooltip, warn);
+    const { tooltip, menu, warn } = trayStatus(current);
+    void setTrayStatus(tooltip, menu, warn);
   });
 
   createEffect(() => {

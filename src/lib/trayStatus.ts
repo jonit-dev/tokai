@@ -7,6 +7,12 @@ const SHORT_NAMES: Record<string, string> = { claude: "Claude", codex: "Codex", 
 export const TRAY_WARN_PERCENT = 80;
 
 /**
+ * Longest tooltip, in UTF-16 units. Windows keeps 128 including the closing
+ * null and cuts the rest mid-word, so every platform gets at most 127.
+ */
+export const TOOLTIP_MAX = 127;
+
+/**
  * The limit the panel's ring shows for a tool: its `heroLabel` row; without
  * one (Claude), its fullest whole-tool limit (session, 5-hour, weekly), never
  * a per-model pool or a wallet.
@@ -20,28 +26,77 @@ export function trayMainLimit(provider: ProviderUsage): UsageLimit | null {
   return fullest(plain.filter(wholeTool)) ?? fullest(plain) ?? provider.limits[0] ?? null;
 }
 
+/** One tool's figures, before they are fitted into a line. */
+type ToolLine = { name: string; pct: number; resets: string | null; hot: UsageLimit[] };
+
+const pct = (n: number) => `${Math.round(n)}%`;
+
+/** "Cursor 4% (Grok Bot weekly 94%) · resets in 18d 2h", with as much as `detail` allows. */
+type Detail = "full" | "no-reset" | "top-side" | "count" | "bare";
+
+/** How much each line says, from most to least: what does not fit is dropped in this order. */
+const DETAILS: readonly Detail[] = ["full", "no-reset", "top-side", "count", "bare"];
+
+function sideText(t: ToolLine, detail: Detail): string {
+  if (!t.hot.length || detail === "bare") return "";
+  if (detail === "count") return ` (+${t.hot.length} ≥${TRAY_WARN_PERCENT}%)`;
+  const shown = detail === "top-side" ? t.hot.slice(0, 1) : t.hot;
+  const parts = shown.map((l) => `${l.label} ${pct(l.usedPercent)}`);
+  if (t.hot.length > shown.length) parts.push(`+${t.hot.length - shown.length} more`);
+  return ` (${parts.join(", ")})`;
+}
+
+/** "Cursor 4% (Grok Bot weekly 94%) · resets in 18d 2h", with as much as `detail` allows. */
+function lineText(t: ToolLine, detail: Detail): string {
+  const reset = detail === "full" && t.resets ? ` · resets in ${t.resets}` : "";
+  return `${t.name} ${pct(t.pct)}${sideText(t, detail)}${reset}`;
+}
+
+/** Cuts `text` to `max` UTF-16 units, ending in "…" when it had to cut. */
+function clip(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
+}
+
+/** A connected tool's main figure, its reset and any other limit at the warning line. */
+function toolLine(provider: ProviderUsage): ToolLine | null {
+  if (provider.status && provider.status !== "connected") return null;
+  const main = trayMainLimit(provider);
+  if (!main) return null;
+  const hot = provider.limits
+    .filter((l) => l !== main && l.usedPercent >= TRAY_WARN_PERCENT)
+    .sort((a, b) => b.usedPercent - a.usedPercent);
+  const known = main.resetsIn && main.resetsIn !== "unknown" && main.resetsIn !== "n/a";
+  return {
+    name: SHORT_NAMES[provider.source] ?? provider.name,
+    pct: main.usedPercent,
+    resets: known ? main.resetsIn : null,
+    hot,
+  };
+}
+
 /**
- * The tray tooltip, "Tokai: Claude 42%, Codex 80%, Cursor 2% (Grok Bot weekly 94%)",
- * and whether to light the warning dot.
+ * The tray's status, and whether to light the warning dot.
  *
- * Each connected tool shows the same limit as its ring in the panel. The dot
- * lights when any limit of any tool is at `TRAY_WARN_PERCENT` or more, and
- * every limit that lights it is in the tooltip: the main one as the tool's
- * figure, any other (a side pool such as Grok Bot weekly, a spend cap) by its
- * own name in parentheses, so a side pool never reads as the tool's figure.
+ * - `tooltip` (Windows, macOS): "Tokai" and one line per connected tool,
+ *   "Claude 33% · resets in 3d 4h", fitted into `TOOLTIP_MAX` by dropping, in
+ *   order, the reset times, all but the fullest side limit, the side limits'
+ *   names (a count stays), then the counts. Every tool keeps its main figure.
+ * - `menu` (Linux, whose trays show no tooltip): the same figures on one
+ *   line for the tray menu's first entry, "Claude 33%, Cursor 4% (Grok Bot weekly 94%)".
+ *
+ * Each tool shows the limit its ring shows in the panel. The dot lights when
+ * any limit is at `TRAY_WARN_PERCENT` or more, and every limit that lights it
+ * is named: the main one as the tool's figure, any other (a side pool such as
+ * Grok Bot weekly, a spend cap) by its own name in parentheses.
  */
-export function trayStatus(snapshot: UsageSnapshot): { tooltip: string; warn: boolean } {
-  const parts: string[] = [];
-  let warn = false;
-  for (const provider of snapshot.providers) {
-    if (provider.status && provider.status !== "connected") continue;
-    const main = trayMainLimit(provider);
-    if (!main) continue;
-    const hot = provider.limits.filter((l) => l !== main && l.usedPercent >= TRAY_WARN_PERCENT);
-    if (main.usedPercent >= TRAY_WARN_PERCENT || hot.length) warn = true;
-    const side = hot.map((l) => `${l.label} ${Math.round(l.usedPercent)}%`).join(", ");
-    const name = SHORT_NAMES[provider.source] ?? provider.name;
-    parts.push(`${name} ${Math.round(main.usedPercent)}%${side ? ` (${side})` : ""}`);
+export function trayStatus(snapshot: UsageSnapshot): { tooltip: string; menu: string; warn: boolean } {
+  const tools = snapshot.providers.flatMap((p) => toolLine(p) ?? []);
+  const warn = tools.some((t) => t.pct >= TRAY_WARN_PERCENT || t.hot.length > 0);
+  if (!tools.length) return { tooltip: "Tokai", menu: "No limits to show", warn };
+  const menu = tools.map((t) => lineText(t, "no-reset")).join(", ");
+  for (const detail of DETAILS) {
+    const tooltip = ["Tokai", ...tools.map((t) => lineText(t, detail))].join("\n");
+    if (tooltip.length <= TOOLTIP_MAX) return { tooltip, menu, warn };
   }
-  return { tooltip: parts.length ? `Tokai: ${parts.join(", ")}` : "Tokai", warn };
+  return { tooltip: clip(["Tokai", ...tools.map((t) => lineText(t, "bare"))].join("\n"), TOOLTIP_MAX), menu, warn };
 }
