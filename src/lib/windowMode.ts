@@ -109,9 +109,9 @@ export async function getTrayMode(): Promise<boolean> {
   }
 }
 
-/** The tray tooltip and its warning dot. */
-export async function setTrayStatus(tooltip: string, warn: boolean): Promise<void> {
-  await call("set_tray_status", { tooltip, warn });
+/** The tray tooltip, the Linux tray menu's status line, and the warning dot. */
+export async function setTrayStatus(tooltip: string, menu: string, warn: boolean): Promise<void> {
+  await call("set_tray_status", { tooltip, menu, warn });
 }
 
 /** Grow/shrink the panel window to match content: parked bottom-right, or where the user dragged it. */

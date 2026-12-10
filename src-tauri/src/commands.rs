@@ -37,10 +37,11 @@ pub(crate) fn tray_mode() -> bool {
     crate::tray::tray_mode()
 }
 
-/// The tray tooltip ("Tokai: Claude 42%, Codex 80%") and its warning dot.
+/// The tray tooltip ("Tokai" and a line per tool), the Linux tray menu's
+/// status line, and the warning dot. Sync, so it runs on the main thread.
 #[tauri::command]
-pub(crate) fn set_tray_status(app: AppHandle, tooltip: String, warn: bool) {
-    crate::tray::set_status(&app, &tooltip, warn);
+pub(crate) fn set_tray_status(app: AppHandle, tooltip: String, menu: String, warn: bool) {
+    crate::tray::set_status(&app, &tooltip, &menu, warn);
 }
 
 #[tauri::command]

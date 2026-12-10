@@ -8,10 +8,8 @@
 //! takes effect without a restart, and the UI thread never waits on D-Bus.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
 
 use tauri::{
-    image::Image,
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter,
@@ -21,18 +19,15 @@ use tauri_plugin_notification::NotificationExt;
 
 use crate::window;
 
+mod status;
+pub(crate) use status::set_status;
+
 const TRAY_ID: &str = "tokai";
 
 /// Passed by the login item, so a login start stays in the tray.
 pub(crate) const HIDDEN_ARG: &str = "--hidden";
 
 static TRAY_BUILT: AtomicBool = AtomicBool::new(false);
-static ICONS: OnceLock<(Image<'static>, Image<'static>)> = OnceLock::new();
-
-/// Linux trays never show the tooltip (the tray library cannot set one there),
-/// so the same status is the menu's first line, greyed out.
-#[cfg(target_os = "linux")]
-static STATUS_ITEM: OnceLock<MenuItem<tauri::Wry>> = OnceLock::new();
 
 /// True when the panel can hide to a tray icon the user can see. Cheap: it
 /// reads flags only, so the UI thread can ask on every focus change.
@@ -65,7 +60,7 @@ const BUS_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// Ask once now (bounded by `BUS_TIMEOUT`), then keep asking in the background.
 #[cfg(target_os = "linux")]
-fn watch_host() {
+fn watch_host(app: &AppHandle) {
     use zbus::blocking::{connection::Builder, fdo::DBusProxy, Connection};
     let connect = || -> Option<Connection> {
         Builder::session()
@@ -84,6 +79,7 @@ fn watch_host() {
         conn.as_ref().and_then(probe).unwrap_or(false),
         Ordering::SeqCst,
     );
+    let app = app.clone();
     let _ = std::thread::Builder::new()
         .name("tray-host".into())
         .spawn(move || loop {
@@ -93,7 +89,14 @@ fn watch_host() {
             if found.is_none() {
                 conn = connect();
             }
-            HOST.store(found.unwrap_or(false), Ordering::SeqCst);
+            let now = found.unwrap_or(false);
+            // A tray that just appeared gets the dot the last refresh asked
+            // for, now rather than at the next refresh. GTK: main thread only.
+            if now && !HOST.swap(now, Ordering::SeqCst) {
+                let handle = app.clone();
+                let _ = app.run_on_main_thread(move || status::apply_dot(&handle));
+            }
+            HOST.store(now, Ordering::SeqCst);
         });
 }
 
@@ -119,12 +122,13 @@ pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
     )?;
     #[cfg(target_os = "linux")]
     {
-        let status = MenuItem::with_id(app, "status", "Checking limits…", false, None::<&str>)?;
-        menu.prepend_items(&[&status, &PredefinedMenuItem::separator(app)?])?;
-        let _ = STATUS_ITEM.set(status);
+        let status_item =
+            MenuItem::with_id(app, "status", "Checking limits…", false, None::<&str>)?;
+        menu.prepend_items(&[&status_item, &PredefinedMenuItem::separator(app)?])?;
+        status::set_menu_item(status_item);
     }
 
-    let (normal, _) = icons(app);
+    let (normal, _) = status::icons(app);
     let builder = TrayIconBuilder::with_id(TRAY_ID)
         .icon(normal.clone())
         .menu(&menu)
@@ -178,7 +182,7 @@ pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
         Ok(_) => {
             TRAY_BUILT.store(true, Ordering::SeqCst);
             #[cfg(target_os = "linux")]
-            watch_host();
+            watch_host(app);
             log!("[tokai] tray icon ready; tray mode: {}", tray_mode());
             #[cfg(target_os = "macos")]
             let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
@@ -186,47 +190,6 @@ pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
         Err(err) => log!("[tokai] tray unavailable: {err}"),
     }
     Ok(())
-}
-
-/// What the tray shows now, so a refresh that changes nothing touches nothing.
-static SHOWN: Mutex<(Option<String>, Option<bool>)> = Mutex::new((None, None));
-
-/// Tooltip ("Tokai: Claude 42%, Codex 80%") and the warning dot past 80%.
-///
-/// Called after every refresh, so it only touches the tray when something
-/// changed. Replacing the icon is not free: on Linux each new icon is a new
-/// file and icon path for the indicator, which add up over a long run.
-pub(crate) fn set_status(app: &AppHandle, tooltip: &str, warn: bool) {
-    let Some(tray) = app.tray_by_id(TRAY_ID) else {
-        return;
-    };
-    let mut shown = SHOWN
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if shown.0.as_deref() != Some(tooltip) {
-        let _ = tray.set_tooltip(Some(tooltip));
-        #[cfg(target_os = "linux")]
-        if let Some(item) = STATUS_ITEM.get() {
-            let _ = item.set_text(
-                tooltip
-                    .strip_prefix("Tokai: ")
-                    .unwrap_or("No limits to show"),
-            );
-        }
-        shown.0 = Some(tooltip.to_string());
-    }
-    // A macOS template icon is a mask: it cannot carry a coloured dot. With
-    // no tray host the icon is not on screen, so it is set once one appears.
-    if cfg!(target_os = "macos") || !tray_mode() || shown.1 == Some(warn) {
-        return;
-    }
-    let (normal, warning) = icons(app);
-    let _ = tray.set_icon(Some(if warn {
-        warning.clone()
-    } else {
-        normal.clone()
-    }));
-    shown.1 = Some(warn);
 }
 
 /// The first time the panel hides to the tray, say where it went. Once.
@@ -258,99 +221,4 @@ pub(crate) fn hint_once(app: &AppHandle) {
         let _ = std::fs::create_dir_all(dir);
     }
     let _ = std::fs::write(&marker, b"");
-}
-
-fn icons(app: &AppHandle) -> &'static (Image<'static>, Image<'static>) {
-    ICONS.get_or_init(|| {
-        #[cfg(target_os = "macos")]
-        {
-            let _ = app;
-            let template = bars_template(36);
-            (template.clone(), template)
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            let base = app
-                .default_window_icon()
-                .cloned()
-                .map(|icon| Image::new_owned(icon.rgba().to_vec(), icon.width(), icon.height()))
-                .unwrap_or_else(|| bars_template(32));
-            let warning = with_warning_dot(&base);
-            (base, warning)
-        }
-    })
-}
-
-/// The app icon with an amber dot in its top-right corner, ringed in dark so
-/// it reads on light and dark taskbars.
-#[cfg_attr(target_os = "macos", allow(dead_code))]
-fn with_warning_dot(base: &Image<'_>) -> Image<'static> {
-    let (w, h) = (base.width(), base.height());
-    let mut rgba = base.rgba().to_vec();
-    let size = w.min(h) as f32;
-    let (cx, cy) = (w as f32 * 0.76, h as f32 * 0.24);
-    let radius = size * 0.22;
-    let ring = size * 0.05;
-    for y in 0..h {
-        for x in 0..w {
-            let d = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
-            let color = if d <= radius - ring {
-                [0xe0, 0xaf, 0x68, 0xff]
-            } else if d <= radius {
-                [0x1a, 0x1b, 0x26, 0xff]
-            } else {
-                continue;
-            };
-            let i = ((y * w + x) * 4) as usize;
-            rgba[i..i + 4].copy_from_slice(&color);
-        }
-    }
-    Image::new_owned(rgba, w, h)
-}
-
-/// Tokai's three bars in black on transparent: a macOS template icon, and the
-/// fallback when the app icon is missing.
-fn bars_template(size: u32) -> Image<'static> {
-    let mut rgba = vec![0u8; (size * size * 4) as usize];
-    let unit = size as f32 / 16.0;
-    // (x, top, bottom) in the 16-unit grid of the app mark.
-    for (x0, top, bottom) in [(3.0, 7.0, 13.0), (7.0, 3.0, 13.0), (11.0, 5.0, 13.0)] {
-        let (x0, x1) = ((x0 * unit) as u32, ((x0 + 2.0) * unit) as u32);
-        let (y0, y1) = ((top * unit) as u32, (bottom * unit) as u32);
-        for y in y0..y1.min(size) {
-            for x in x0..x1.min(size) {
-                let i = ((y * size + x) * 4) as usize;
-                rgba[i..i + 4].copy_from_slice(&[0, 0, 0, 0xff]);
-            }
-        }
-    }
-    Image::new_owned(rgba, size, size)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_warning_dot_paints_only_the_top_right_corner() {
-        let base = Image::new_owned(vec![0u8; 32 * 32 * 4], 32, 32);
-        let dotted = with_warning_dot(&base);
-        let px = |x: u32, y: u32| {
-            let i = ((y * 32 + x) * 4) as usize;
-            dotted.rgba()[i..i + 4].to_vec()
-        };
-        assert_eq!(px(24, 8), vec![0xe0, 0xaf, 0x68, 0xff]);
-        assert_eq!(px(4, 28), vec![0, 0, 0, 0]);
-    }
-
-    #[test]
-    fn the_template_draws_three_bars() {
-        let icon = bars_template(16);
-        let alpha = |x: u32, y: u32| icon.rgba()[((y * 16 + x) * 4 + 3) as usize];
-        assert_eq!(alpha(3, 12), 0xff);
-        assert_eq!(alpha(7, 4), 0xff);
-        assert_eq!(alpha(11, 6), 0xff);
-        assert_eq!(alpha(5, 12), 0);
-        assert_eq!(alpha(3, 4), 0);
-    }
 }
