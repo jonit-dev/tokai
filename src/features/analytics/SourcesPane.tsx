@@ -1,6 +1,7 @@
-import { createSignal, For, Show } from "solid-js";
+import { createResource, createSignal, For, Show } from "solid-js";
 import InfoTip from "../../components/InfoTip";
 import { ModelMark } from "../../components/icons";
+import { consoleKeyHint } from "../../lib/consoleKey";
 import { SOURCE_ORDER } from "../../lib/history";
 import type { ProviderUsage, SourceId, UsageHistory, UsageSnapshot } from "../../lib/types";
 import { sourceStatus } from "../../lib/usageRows";
@@ -141,6 +142,7 @@ export default function SourcesPane(props: {
   onCheckAgain: () => Promise<void>;
 }) {
   const os = detectOs();
+  const [consoleKey] = createResource(consoleKeyHint);
   const [checking, setChecking] = createSignal(false);
 
   async function checkAgain() {
@@ -181,6 +183,12 @@ export default function SourcesPane(props: {
         <p class="sources-pane__note">
           On macOS, the first read of Claude Code's sign-in asks to let Tokai use its Keychain item. Choose{" "}
           <strong>Always Allow</strong> so it does not ask again.
+        </p>
+      </Show>
+      <Show when={props.snapshot.account.pockets.includes("api") && consoleKey() === null}>
+        <p class="sources-pane__note">
+          Claude Console spend is not read yet. To fill the Claude card's API row, paste an Admin API key from your
+          Console organization under <strong>Settings → Claude Console spend</strong>.
         </p>
       </Show>
 

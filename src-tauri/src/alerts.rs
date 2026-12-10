@@ -608,30 +608,8 @@ pub(crate) fn save_settings(settings: AlertSettings) -> Result<AlertSettings, St
 /// Writes through a temporary file in the same folder, then renames it. On
 /// Unix the file is mode 0600 from the start: it can hold a bot token.
 fn write_private<T: Serialize>(path: &std::path::Path, value: &T) -> Result<(), String> {
-    use std::io::Write;
-    let dir = path.parent().ok_or("no folder for Tokai's files")?;
-    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let bytes = serde_json::to_vec_pretty(value).map_err(|e| e.to_string())?;
-    let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let mut file = options.open(&tmp).map_err(|e| e.to_string())?;
-    file.write_all(&bytes).map_err(|e| e.to_string())?;
-    drop(file);
-    std::fs::rename(&tmp, path).map_err(|e| e.to_string())?;
-    #[cfg(unix)]
-    {
-        // An older file keeps its mode through the rename target; set it again.
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    crate::providers::paths::write_private(path, &bytes)
 }
 
 pub(crate) fn notify(app: &AppHandle, title: &str, body: &str) -> Result<(), String> {
