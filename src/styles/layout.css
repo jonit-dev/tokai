@@ -74,10 +74,12 @@ body.is-card-dragging {
   user-select: none;
 }
 
-.layout-btn {
+/* Doubled with .sync-btn: analytics.css loads later. */
+.sync-btn.layout-btn {
   padding: 8px 10px;
 }
-.layout-btn.is-active {
+.sync-btn.layout-btn.is-active,
+.sync-btn.layout-btn.is-active:hover {
   border-color: var(--tokai-accent);
   background: color-mix(in srgb, var(--tokai-accent) 18%, transparent);
 }
