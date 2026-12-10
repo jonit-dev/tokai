@@ -188,7 +188,20 @@ install_linux() {
     say "would write: $bin/tokai (starts $home/app/AppRun)"
   else
     rm -f "$bin/tokai"
-    printf '#!/bin/sh\nexec "%s/app/AppRun" "$@"\n' "$home" >"$bin/tokai"
+    # The launcher detaches Tokai, so closing the terminal does not quit it;
+    # --mcp keeps stdio. APPIMAGE points "Start at login" at this launcher:
+    # the bare binary inside app/ cannot start without AppRun's setup.
+    cat >"$bin/tokai" <<LAUNCHER
+#!/bin/sh
+app="$home/app/AppRun"
+export APPIMAGE="$bin/tokai"
+[ "\$1" = "--mcp" ] && exec "\$app" "\$@"
+log="\${XDG_CACHE_HOME:-\$HOME/.cache}/tokai"
+mkdir -p "\$log"
+# Keep the log small: past 1 MB it moves to launch.log.1 (one older copy).
+[ "\$(wc -c 2>/dev/null <"\$log/launch.log" || echo 0)" -gt 1048576 ] && mv -f "\$log/launch.log" "\$log/launch.log.1"
+exec setsid -f "\$app" "\$@" >>"\$log/launch.log" 2>&1 </dev/null
+LAUNCHER
     chmod +x "$bin/tokai"
   fi
   run curl -fsSL -o "$icons/tokai.png" "https://rsaz.github.io/tokai/icon.png" || true
@@ -217,7 +230,7 @@ DESKTOP
     *":$bin:"*) ;;
     *) say "Add $bin to your PATH to start it as 'tokai' from a terminal." ;;
   esac
-  say "To remove it: rm -rf $home $bin/tokai $apps/tokai.desktop $icons/tokai.png"
+  say "To remove it: rm -rf $home $bin/tokai $apps/tokai.desktop $icons/tokai.png ${XDG_CONFIG_HOME:-$HOME/.config}/autostart/Tokai.desktop"
 }
 
 case "$(uname -s)" in

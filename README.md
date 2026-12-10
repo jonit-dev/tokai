@@ -206,7 +206,7 @@ Where each sign-in and log is read on Linux, macOS and Windows: [docs/platforms.
 
 - **macOS:** turn off Start at login, then drag Tokai from Applications to the Trash.
 - **Windows:** Settings → Apps → Installed apps → Tokai → Uninstall.
-- **Linux:** remove the `.deb` or `.rpm` with your package manager. For the script's AppImage install, it printed the exact command at the end; it removes `~/.local/share/tokai`, `~/.local/bin/tokai` and Tokai's menu entry and icon.
+- **Linux:** remove the `.deb` or `.rpm` with your package manager. For the script's AppImage install, it printed the exact command at the end; it removes `~/.local/share/tokai`, `~/.local/bin/tokai`, Tokai's menu entry and icon, and its Start at login entry (`~/.config/autostart/Tokai.desktop`).
 
 ## Platform status
 
