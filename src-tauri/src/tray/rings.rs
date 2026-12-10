@@ -33,6 +33,8 @@ pub(crate) struct Ring {
 struct Shown {
     rgba: Vec<u8>,
     lines: Vec<String>,
+    /// The hover text last set (Linux only; empty until set).
+    hover: String,
     menu: Menu<Wry>,
     items: Vec<MenuItem<Wry>>,
 }
@@ -76,6 +78,7 @@ fn build(app: &AppHandle, ring: &Ring, icon: Image<'static>) -> tauri::Result<Sh
     Ok(Shown {
         rgba: ring.rgba.clone(),
         lines: ring.lines.clone(),
+        hover: String::new(),
         menu,
         items,
     })
@@ -108,6 +111,7 @@ fn update(
 /// Shows exactly these rings, in this order of first appearance; an empty
 /// list removes them all and shows the Tokai icon again.
 pub(crate) fn set_rings(app: &AppHandle, rings: Vec<Ring>, card: serde_json::Value) {
+    let hover = card["text"].as_str().unwrap_or("Tokai").to_string();
     tip::set_card(app, card);
     let mut shown = SHOWN
         .lock()
@@ -136,7 +140,32 @@ pub(crate) fn set_rings(app: &AppHandle, rings: Vec<Ring>, card: serde_json::Val
             log!("[tokai] tray ring: {err}");
         }
     }
+    for (tool, now) in shown.iter_mut() {
+        if now.hover != hover {
+            set_hover(app, tool, &hover);
+            now.hover.clone_from(&hover);
+        }
+    }
     if let Some(main) = app.tray_by_id(TRAY_ID) {
         let _ = main.set_visible(shown.is_empty());
     }
 }
+
+/// Linux trays get no tooltip from tray-icon, but KDE and GNOME show an
+/// item's SNI title on hover, so the card's text goes there.
+#[cfg(target_os = "linux")]
+fn set_hover(app: &AppHandle, tool: &str, text: &str) {
+    let Some(tray) = app.tray_by_id(&tray_id(tool)) else {
+        return;
+    };
+    let text = text.to_string();
+    let _ = tray.with_inner_tray_icon(move |inner| {
+        // SAFETY: tray-icon owns the indicator for as long as the tray lives,
+        // and this closure runs on the main thread, where tray-icon uses it too.
+        unsafe { (*inner.app_indicator().cast_mut()).set_title(&text) }
+    });
+}
+
+/// Windows and macOS hover shows the card window (`tip.rs`) instead.
+#[cfg(not(target_os = "linux"))]
+fn set_hover(_app: &AppHandle, _tool: &str, _text: &str) {}

@@ -65,6 +65,11 @@ assert(dayBudget(limit("5-hour", 10, 0.1, 5 * 3600), noon) === null, "a 5-hour w
   assert(one.rows[1].tone === "bad" && one.rows[1].text.startsWith("Codex: over"), `row: ${one.rows[1].text}`);
   assert(trayTip([over, over]).title === "Tokai: 2 alerts", "two alerts are counted");
   assert(trayTip([ok]).title === "Tokai: all on budget" && !trayTip([ok]).alert, "no alert");
+  assert(
+    one.text ===
+      "⚠️ Tokai: Codex alert\n🟢 Claude: on budget (Weekly 10% of 43%)\n🔴 Codex: over today's budget (Weekly limit 60% of 43%)",
+    `plain text: ${JSON.stringify(one.text)}`,
+  );
 }
 
 // Hidden and failing tools get no ring.

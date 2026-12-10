@@ -26,7 +26,13 @@ export type TrayRing = {
 };
 
 /** The hover card (Windows, macOS): a title, then a colored row per tool. */
-export type TrayTip = { title: string; alert: boolean; rows: { tone: Tone; text: string }[] };
+export type TrayTip = {
+  title: string;
+  alert: boolean;
+  rows: { tone: Tone; text: string }[];
+  /** The card as plain text, for Linux trays, which show it on hover (the item's title). */
+  text: string;
+};
 
 const DOT: Record<Tone, string> = { good: "🟢", warn: "🟡", bad: "🔴" };
 
@@ -107,11 +113,9 @@ export function trayTip(rings: TrayRing[]): TrayTip {
       : alerts.length === 1
         ? `Tokai: ${alerts[0].name} alert`
         : `Tokai: ${alerts.length} alerts`;
-  return {
-    title,
-    alert: alerts.length > 0,
-    rows: rings.map((r) => ({ tone: r.tone, text: `${r.name}: ${r.summary}` })),
-  };
+  const rows = rings.map((r) => ({ tone: r.tone, text: `${r.name}: ${r.summary}` }));
+  const text = [`${alerts.length ? "⚠️" : "✅"} ${title}`, ...rows.map((r) => `${DOT[r.tone]} ${r.text}`)].join("\n");
+  return { title, alert: alerts.length > 0, rows, text };
 }
 
 /** Rings for each connected tool the user keeps in the tray, in snapshot order. */

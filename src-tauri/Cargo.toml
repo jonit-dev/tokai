@@ -52,6 +52,8 @@ libc = "0.2"
 gtk = "0.19"
 # Asks the session bus whether a tray host is running (already in the tree).
 zbus = "5"
+# Sets each ring's SNI title, which KDE and GNOME show on hover (tray-icon has no Linux tooltip; already in the tree).
+libappindicator = "0.10"
 # Reads the desktop around the panel for readable translucency on X11 sessions (already in the tree).
 x11rb = "0.13"
 keyring = { version = "3.6", default-features = false, features = ["sync-secret-service", "crypto-rust"] }
