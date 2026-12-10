@@ -63,10 +63,7 @@ export function startCardDrag(event: PointerEvent, card: CardId, host: CardDragH
 
   const scroll = autoScroll(scroller, () => pointer.y, place);
 
-  let done = false;
   function end(keep: boolean) {
-    if (done) return;
-    done = true;
     cancelActive = null;
     capture(event.pointerId, false);
     window.clearInterval(scroll);

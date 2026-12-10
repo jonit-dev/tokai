@@ -7,6 +7,7 @@ import {
   dropCard,
   type Layout,
   moveCard,
+  pinnedFirst,
   placementOf,
   readLayout,
   readStartView,
@@ -15,6 +16,7 @@ import {
   startView,
   storeLayout,
   storeStartView,
+  togglePin,
 } from "./layout.ts";
 
 const failures: string[] = [];
@@ -48,6 +50,32 @@ assert(
   same(resolveStartView("checkup"), { window: "analytics", tab: "checkup", section: "usage" }),
   "checkup resolves wrong",
 );
+
+// Sidebar: the pinned view comes first, one view at most, the rest keep their order.
+{
+  const views = [{ id: "usage" }, { id: "live" }, { id: "models" }, { id: "limits" }] as const;
+  const ids = (pinned: Parameters<typeof pinnedFirst>[1]) => pinnedFirst(views, pinned).map((v) => v.id);
+  assert(same(ids("panel:all"), ["usage", "live", "models", "limits"]), `no pin reordered: ${ids("panel:all")}`);
+  assert(
+    same(ids("analytics:limits"), ["limits", "usage", "live", "models"]),
+    `pinned Limits: ${ids("analytics:limits")}`,
+  );
+  assert(
+    same(ids("analytics:models"), ["models", "usage", "live", "limits"]),
+    `pinned Models: ${ids("analytics:models")}`,
+  );
+  assert(same(ids("checkup"), ["usage", "live", "models", "limits"]), `a non-view pin reordered: ${ids("checkup")}`);
+  assert(togglePin("panel:all", "analytics:live") === "analytics:live", "a click did not pin the view");
+  assert(togglePin("analytics:live", "analytics:live") === "panel:all", "a click on the pinned view did not unpin it");
+  assert(
+    togglePin("analytics:live", "analytics:models") === "analytics:models",
+    "pinning another view kept the old pin",
+  );
+  // One pin at a time: pinning another view replaces the first.
+  storeStartView("analytics:limits");
+  storeStartView("analytics:live");
+  assert(same(ids(startView()), ["live", "usage", "models", "limits"]), `two pins at once: ${ids(startView())}`);
+}
 
 // The default layout holds every card once.
 {

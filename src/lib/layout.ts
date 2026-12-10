@@ -93,6 +93,17 @@ export function storeStartView(view: StartView): void {
   }
 }
 
+/** What a click on a view's pin saves: that view, or the default when it was the pinned one. */
+export function togglePin(current: StartView, view: StartView): StartView {
+  return current === view ? DEFAULT_START_VIEW : view;
+}
+
+/** Views in sidebar order, with the pinned one first. A start view pins at most one. */
+export function pinnedFirst<T extends { id: AnalyticsSection }>(views: readonly T[], pinned: StartView): T[] {
+  const first = views.filter((view) => pinned === `analytics:${view.id}`);
+  return [...first, ...views.filter((view) => !first.includes(view))];
+}
+
 // ---- Card layout ----------------------------------------------------------
 
 export type CardId =
