@@ -27,6 +27,8 @@ pub(crate) struct Ring {
     rgba: Vec<u8>,
     size: u32,
     lines: Vec<String>,
+    /// This tool's hover card (`TrayTip` in `trayRings.ts`).
+    tip: serde_json::Value,
 }
 
 /// What one ring tray shows now, and the menu lines to swap on a change.
@@ -110,9 +112,14 @@ fn update(
 
 /// Shows exactly these rings, in this order of first appearance; an empty
 /// list removes them all and shows the Tokai icon again.
-pub(crate) fn set_rings(app: &AppHandle, rings: Vec<Ring>, card: serde_json::Value) {
-    let hover = card["text"].as_str().unwrap_or("Tokai").to_string();
-    tip::set_card(app, card);
+pub(crate) fn set_rings(app: &AppHandle, rings: Vec<Ring>) {
+    tip::set_cards(
+        app,
+        rings
+            .iter()
+            .map(|r| (tray_id(&r.id), r.tip.clone()))
+            .collect(),
+    );
     let mut shown = SHOWN
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -127,11 +134,13 @@ pub(crate) fn set_rings(app: &AppHandle, rings: Vec<Ring>, card: serde_json::Val
         keep
     });
     for ring in rings {
+        let hover = ring.tip["text"].as_str().unwrap_or("Tokai").to_string();
         // The pixels come over IPC: a wrong length would be a broken icon.
         if ring.size == 0 || ring.rgba.len() != (ring.size * ring.size * 4) as usize {
             log!("[tokai] tray ring {}: bad icon size", ring.id);
             continue;
         }
+        let tool = ring.id.clone();
         let icon = Image::new_owned(ring.rgba.clone(), ring.size, ring.size);
         let result = match shown.get_mut(&ring.id) {
             Some(now) => update(app, now, ring, icon),
@@ -142,11 +151,9 @@ pub(crate) fn set_rings(app: &AppHandle, rings: Vec<Ring>, card: serde_json::Val
         if let Err(err) = result {
             log!("[tokai] tray ring: {err}");
         }
-    }
-    for (tool, now) in shown.iter_mut() {
-        if now.hover != hover {
-            set_hover(app, tool, &hover);
-            now.hover.clone_from(&hover);
+        if let Some(now) = shown.get_mut(&tool).filter(|now| now.hover != hover) {
+            set_hover(app, &tool, &hover);
+            now.hover = hover;
         }
     }
     if let Some(main) = app.tray_by_id(TRAY_ID) {

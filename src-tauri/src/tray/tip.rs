@@ -10,6 +10,7 @@
 use std::sync::Mutex;
 
 use serde_json::Value;
+use std::collections::BTreeMap;
 use tauri::{
     tray::{TrayIconEvent, TrayIconId},
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Rect, WebviewUrl,
@@ -18,17 +19,17 @@ use tauri::{
 
 const LABEL: &str = "tray-tip";
 
-/// The card to show, and the tray the pointer is over with its rect (None: not hovering).
-static CARD: Mutex<Option<Value>> = Mutex::new(None);
+/// Each ring's card by tray id, and the tray the pointer is over with its rect (None: not hovering).
+static CARDS: Mutex<BTreeMap<String, Value>> = Mutex::new(BTreeMap::new());
 static HOVER: Mutex<Option<(TrayIconId, Rect)>> = Mutex::new(None);
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// A new card from the panel; an open card redraws itself.
-pub(super) fn set_card(app: &AppHandle, card: Value) {
-    *lock(&CARD) = Some(card);
+/// New cards from the panel, one per ring tray; an open card redraws itself.
+pub(super) fn set_cards(app: &AppHandle, cards: BTreeMap<String, Value>) {
+    *lock(&CARDS) = cards;
     let _ = app.emit_to(LABEL, "tray-tip", ());
 }
 
@@ -82,9 +83,16 @@ pub(super) fn forget(app: &AppHandle, tray: &TrayIconId) {
     }
 }
 
-/// The card to draw, or None.
+/// The hovered ring's card, or None.
 pub(crate) fn card() -> Option<Value> {
-    lock(&CARD).clone()
+    let hovered = lock(&HOVER)
+        .as_ref()
+        .map(|(id, _)| id.as_ref().to_string())?;
+    card_for(&lock(&CARDS), &hovered)
+}
+
+fn card_for(cards: &BTreeMap<String, Value>, tray: &str) -> Option<Value> {
+    cards.get(tray).cloned()
 }
 
 /// Sizes the card to its content (CSS pixels) and shows it beside the hovered
@@ -151,7 +159,32 @@ fn origin(
 
 #[cfg(test)]
 mod tests {
-    use super::origin;
+    use super::{card_for, origin};
+    use serde_json::json;
+
+    #[test]
+    fn each_ring_shows_its_own_card() {
+        let cards = [
+            (
+                "tokai-claude".to_string(),
+                json!({"title": "Tokai: Claude"}),
+            ),
+            (
+                "tokai-codex".to_string(),
+                json!({"title": "Tokai: Codex alert"}),
+            ),
+        ]
+        .into();
+        assert_eq!(
+            card_for(&cards, "tokai-codex").unwrap()["title"],
+            "Tokai: Codex alert"
+        );
+        assert_eq!(
+            card_for(&cards, "tokai-claude").unwrap()["title"],
+            "Tokai: Claude"
+        );
+        assert!(card_for(&cards, "tokai-cursor").is_none());
+    }
 
     const SCREEN: (f64, f64, f64, f64) = (0.0, 0.0, 1920.0, 1080.0);
 

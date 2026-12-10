@@ -115,12 +115,11 @@ export async function setTrayStatus(tooltip: string, menu: string, warn: boolean
   await call("set_tray_status", { tooltip, menu, warn });
 }
 
-/** One tray icon per tool (RGBA pixels and menu lines) and their hover card; no rings brings back the Tokai icon. */
+/** One tray icon per tool (RGBA pixels, menu lines, hover card); no rings brings back the Tokai icon. */
 export async function setTrayRings(
-  rings: { id: string; rgba: number[]; size: number; lines: string[] }[],
-  card: TrayTip,
+  rings: { id: string; rgba: number[]; size: number; lines: string[]; tip: TrayTip }[],
 ): Promise<void> {
-  await call("set_tray_rings", { rings, card });
+  await call("set_tray_rings", { rings });
 }
 
 /** Grow/shrink the panel window to match content: parked bottom-right, or where the user dragged it. */

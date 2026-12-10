@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 import { LOGOS } from "../components/icons";
 import { getThemeById } from "./theme";
-import { type TrayRing, trayRings, trayTip } from "./trayRings";
+import { type TrayRing, trayRings } from "./trayRings";
 import type { UsageSnapshot } from "./types";
 import { setTrayRings } from "./windowMode";
 
@@ -166,7 +166,7 @@ export function showTrayRings(snapshot: UsageSnapshot, themeId: string): void {
       rgba: ringPixels(ring, themeId),
       size: RING_SIZE,
       lines: ring.lines,
+      tip: ring.tip,
     })),
-    trayTip(rings),
   );
 }

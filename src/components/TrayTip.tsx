@@ -2,7 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { applyTheme, getStoredThemeId, getThemeById } from "../lib/theme";
-import { type TrayTip as Card, trayRings, trayTip } from "../lib/trayRings";
+import { type TrayTip as Card, trayRings } from "../lib/trayRings";
 import { getUsageSnapshot } from "../lib/usage";
 import "../styles/tokens.css";
 import "../styles/tray-tip.css";
@@ -12,7 +12,7 @@ const CARD_OPACITY = 0.9;
 
 /**
  * The tray hover card (`?view=tip`, Windows and macOS): "Tokai: Codex alert"
- * over a colored row per tool. Rust keeps the card the panel sent; this page
+ * over the hovered tool's status and a colored row per limit. Rust keeps the card the panel sent; this page
  * draws it, then asks to be sized and placed beside the hovered icon. In the
  * browser preview it draws the mock snapshot.
  */
@@ -25,7 +25,7 @@ export default function TrayTip() {
     applyTheme(getThemeById(getStoredThemeId()), { translucent: true, opacity: CARD_OPACITY, readable: false });
     const next = isTauri()
       ? await invoke<Card | null>("tray_tip")
-      : trayTip(trayRings(await getUsageSnapshot(), [], Date.now() / 1000));
+      : (trayRings(await getUsageSnapshot(), [], Date.now() / 1000).find((r) => r.alert)?.tip ?? null);
     setCard(next);
     requestAnimationFrame(() => {
       const size = box?.getBoundingClientRect();

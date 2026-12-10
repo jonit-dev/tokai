@@ -23,9 +23,11 @@ export type TrayRing = {
   summary: string;
   /** Every limit, for the ring's tray menu (Linux). */
   lines: string[];
+  /** This tool's hover card. */
+  tip: TrayTip;
 };
 
-/** The hover card (Windows, macOS): a title, then a colored row per tool. */
+/** A ring's hover card: "Tokai: Codex alert", its burn status, then a colored row per limit. */
 export type TrayTip = {
   title: string;
   alert: boolean;
@@ -62,12 +64,12 @@ const pct = (n: number) => `${Math.round(n)}%`;
 
 const known = (l: UsageLimit) => !!l.resetsIn && l.resetsIn !== "unknown" && l.resetsIn !== "n/a";
 
-/** The card row after the tool's name: "over today's budget (Weekly 62% of 43%)". */
+/** The status after the tool's name: "burning too fast (Weekly 62%, today's budget 43%)". */
 function summaryOf(ring: UsageLimit, budget: number | null, spent: UsageLimit | undefined): string {
   if (spent) return `${spent.label} reached${known(spent) ? ` — back in ${spent.resetsIn}` : ""}`;
   const share = `${ring.label} ${pct(ring.usedPercent)}`;
   if (budget === null) return share;
-  return `${ring.usedPercent > budget ? "over today's budget" : "on budget"} (${share} of ${budget}%)`;
+  return `${ring.usedPercent > budget ? "burning too fast" : "on budget"} (${share}, today's budget ${budget}%)`;
 }
 
 /** The menu's second line: "Weekly 62% · today's budget 43% · resets in 4d 2h". */
@@ -76,6 +78,22 @@ function headOf(ring: UsageLimit, budget: number | null): string {
   if (budget !== null) parts.push(`today's budget ${budget}%`);
   if (known(ring)) parts.push(`resets in ${ring.resetsIn}`);
   return parts.join(" · ");
+}
+
+const toneOf = (l: UsageLimit): Tone => (l.usedPercent >= 100 ? "bad" : l.usedPercent >= 80 ? "warn" : "good");
+
+/** "Weekly 62% · resets in 4d 2h". */
+const limitRow = (l: UsageLimit) => ({
+  tone: toneOf(l),
+  text: `${l.label} ${pct(l.usedPercent)}${known(l) ? ` · resets in ${l.resetsIn}` : ""}`,
+});
+
+/** One tool's card: "Tokai: Codex alert" (or "Tokai: Codex"), its status, then its limits, main one first. */
+function tipOf(name: string, alert: boolean, tone: Tone, summary: string, limits: UsageLimit[]): TrayTip {
+  const title = alert ? `Tokai: ${name} alert` : `Tokai: ${name}`;
+  const rows = [{ tone, text: summary.charAt(0).toUpperCase() + summary.slice(1) }, ...limits.map(limitRow)];
+  const text = [`${alert ? "⚠️" : "✅"} ${title}`, ...rows.map((r) => `${DOT[r.tone]} ${r.text}`)].join("\n");
+  return { title, alert, rows, text };
 }
 
 /** A connected tool's ring, or null when it has no limit to draw. */
@@ -88,34 +106,20 @@ export function trayRing(provider: ProviderUsage, now: number): TrayRing | null 
   const spent = provider.limits.find((l) => !isMoney(l) && l.usedPercent >= 100 && (!l.resetsAt || l.resetsAt > now));
   const summary = summaryOf(ring, budget, spent);
   const tone: Tone = spent || over ? "bad" : ring.usedPercent >= 80 ? "warn" : "good";
-  const others = provider.limits
-    .filter((l) => l !== ring && !isMoney(l))
-    .sort((a, b) => b.usedPercent - a.usedPercent)
-    .map((l) => `${l.label} ${pct(l.usedPercent)}`);
+  const rest = provider.limits.filter((l) => l !== ring && !isMoney(l)).sort((a, b) => b.usedPercent - a.usedPercent);
+  const others = rest.map((l) => `${l.label} ${pct(l.usedPercent)}`);
+  const alert = over || !!spent;
   return {
     source: provider.source,
     name: provider.name,
     used: Math.round(ring.usedPercent),
     budget,
-    alert: over || !!spent,
+    alert,
     tone,
     summary,
     lines: [`${DOT[tone]} ${provider.name}: ${summary}`, headOf(ring, budget), ...others],
+    tip: tipOf(provider.name, alert, tone, summary, [ring, ...rest]),
   };
-}
-
-/** "Tokai: Codex alert" (or "Tokai: 2 alerts", "Tokai: all on budget") over a row per tool. */
-export function trayTip(rings: TrayRing[]): TrayTip {
-  const alerts = rings.filter((r) => r.alert);
-  const title =
-    alerts.length === 0
-      ? "Tokai: all on budget"
-      : alerts.length === 1
-        ? `Tokai: ${alerts[0].name} alert`
-        : `Tokai: ${alerts.length} alerts`;
-  const rows = rings.map((r) => ({ tone: r.tone, text: `${r.name}: ${r.summary}` }));
-  const text = [`${alerts.length ? "⚠️" : "✅"} ${title}`, ...rows.map((r) => `${DOT[r.tone]} ${r.text}`)].join("\n");
-  return { title, alert: alerts.length > 0, rows, text };
 }
 
 /** Rings for each connected tool the user keeps in the tray, in snapshot order. */
