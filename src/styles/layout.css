@@ -2,7 +2,8 @@
 .board__lane {
   margin-bottom: 12px;
 }
-.analytics__body--single {
+/* Doubled class: analytics.css loads later and would set two columns again. */
+.analytics__body.analytics__body--single {
   grid-template-columns: minmax(0, 1fr);
 }
 .layout__select {
