@@ -183,7 +183,7 @@ export default function UsageCards(props: {
             {statusLine()}
           </p>
         </Show>
-        <UseFirstHint item={useFirst().first} now={useFirst().now} onOpenAnalytics={props.onOpenAnalytics} />
+        <UseFirstHint hint={useFirst()} onOpenAnalytics={props.onOpenAnalytics} />
         <div class={`usage-cards${moreBelow() ? " has-more" : ""}`} data-no-drag ref={watchScroll}>
           <For each={useFirst().arrange(visible())}>
             {(source) => {

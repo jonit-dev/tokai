@@ -40,7 +40,7 @@
 Coding tools sell you a plan with limits: a 5-hour session, a weekly cap, per-model pools, credits. Tokai keeps all of them in one small panel, so you can use what you pay for without hitting a wall mid-task.
 
 - **See every limit at a glance:** how much is used, when it resets, and whether you are ahead of an even pace.
-- **Know which tool to use first:** the panel names the tool whose limit resets soonest with room left, so nothing you pay for resets unused.
+- **Know which tool to use now:** the panel names the tool with room left whose limit resets soonest, and the one to use next, so nothing you pay for resets unused.
 - **Know where your tokens go:** tokens by day, model and tool, read from each tool's own records.
 - **Watch the burn live:** your rate against the sustainable pace, a projection of when you run out, and which sessions and subagents are using it.
 - **Find what wastes tokens:** Checkup compares your Claude Code and Codex settings with sensible targets, ranks the habits that cost the most over 30 days, and can fix the settings for you, after a backup.
@@ -81,7 +81,7 @@ The **[guide](https://rsaz.github.io/tokai/docs/)** explains every screen, every
 
 A compact panel at the corner of your screen with one card per tool: every limit on one line (bar, percent, reset time), the plan you are on, banked limit resets and when they expire.
 
-- **Use … first.** With two or more tools, a line above the cards names the one to spend first: its weekly limit (monthly on Cursor) resets soonest with room left, at the pace it has averaged so far. Its card is marked **Use first**; click the line for **Analytics → Limits**. Tools on pace to run out, at 100% now or failing to refresh are never suggested.
+- **Use … now.** With two or more tools, a line above the cards names the one to spend now: it has room on its main limit (weekly, or the plan's monthly pools on Cursor), and among limits resetting within a week the soonest reset comes first. A second line names that limit, a nearly full side limit ("Grok Bot weekly full, resets in 3h") and what to use next, or when a spent tool comes back. A full side pool such as Grok Bot weekly never hides the whole tool. Its card is marked **Use now**; click the line for **Analytics → Limits**. Tools at 100% now or failing to refresh are never suggested.
 - **Tabs only for what you use.** All, plus one tab per tool you have. With many tools, the unselected tabs shrink to their logo.
 - **Opens instantly.** It shows the last figures while it refreshes, then updates them. Refresh every 1, 2, 5, 10 or 30 minutes, or on demand.
 - **Pin** keeps it above other windows; unpinned, it tucks away when you click elsewhere.
@@ -166,7 +166,7 @@ Ten themes (Tokyo Night, Catppuccin Mocha, Dracula, Nord, One Dark, Gruvbox Dark
 
 **Keep text readable** (on by default) raises a translucent window's opacity just enough that text keeps its contrast. On a Linux X11 session it follows the desktop around the panel; on Wayland, macOS and Windows it uses a minimum that reads on any background. Turn it off to use exactly the opacity you set.
 
-**Pin a view:** hover a view in the Analytics sidebar and click its pin: the view moves to the top of the list and Tokai opens on it. One view is pinned at a time. Click the pin again to unpin. **Edit layout** (the tiles icon beside Sync) lets you drag Analytics cards: the others make room, and a card dropped on a view in the sidebar moves there. Escape cancels a drag, **Reset** restores the default. Unpinning goes back to where Tokai opened before, and the panel keeps the tab you left when you come back from Analytics. **Settings → Layout** still picks any start view, panel tabs included, turns the **Use … first** line on or off, and lists every card with its view, place and ↑/↓ order, so cards move from the keyboard too. All of it is saved on this computer.
+**Pin a view:** hover a view in the Analytics sidebar and click its pin: the view moves to the top of the list and Tokai opens on it. One view is pinned at a time. Click the pin again to unpin. **Edit layout** (the tiles icon beside Sync) lets you drag Analytics cards: the others make room, and a card dropped on a view in the sidebar moves there. Escape cancels a drag, **Reset** restores the default. Unpinning goes back to where Tokai opened before, and the panel keeps the tab you left when you come back from Analytics. **Settings → Layout** still picks any start view, panel tabs included, turns the **Use … now** line on or off, and lists every card with its view, place and ↑/↓ order, so cards move from the keyboard too. All of it is saved on this computer.
 
 <p align="center">
   <img src="docs/screenshots/edit-layout.png" alt="Analytics in Edit layout: Live pinned at the top of the sidebar, the bar with Reset and Done, and every card outlined, ready to drag" width="560">
@@ -258,7 +258,7 @@ On Linux the app runs through XWayland by default (`GDK_BACKEND=x11,wayland`, un
 `npm run dev`, then open `http://localhost:5199`. The preview renders the whole UI with sample data, never real accounts. Query options:
 
 - `?view=analytics`, with `&section=live|models|limits` or `&tab=checkup|sources|settings`
-- `?mock=core|codex|error|none|usefirst` for other setups (`core` is Claude Code, Codex and Cursor; `usefirst` leaves room on Codex and Antigravity so the **Use … first** line shows)
+- `?mock=core|codex|error|none|usefirst|sidepool` for other setups (`core` is Claude Code, Codex and Cursor; `usefirst` leaves room on Codex and Antigravity so the **Use … now** line shows; `sidepool` spends Grok Bot weekly and Gemini weekly, as in issues #32 and #34)
 - `?firstRun` replays a first launch, tool by tool
 
 ## Tests

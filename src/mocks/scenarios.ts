@@ -4,7 +4,7 @@ import { mockUsage } from "./usage";
 
 /**
  * Browser-preview snapshots for account shapes this machine may not have.
- * Open the preview with `?mock=none`, `?mock=codex`, `?mock=error`, or `?mock=usefirst`.
+ * Open the preview with `?mock=none`, `?mock=codex`, `?mock=error`, `?mock=usefirst`, or `?mock=sidepool`.
  * Never used inside the app.
  */
 
@@ -79,6 +79,24 @@ export function scenario(name: string | null): UsageSnapshot | null {
             ? { ...p, limits: p.limits.map((l) => ({ ...l, usedPercent: Math.round(l.usedPercent / 4) })) }
             : p,
         ),
+      };
+    case "sidepool":
+      // Issues #32/#34: Grok Bot weekly and Gemini weekly spent, Codex nearly free.
+      // Cursor stays usable with a caveat; Antigravity comes back next.
+      return {
+        ...mockUsage,
+        providers: mockUsage.providers
+          .filter((p) => ["codex", "cursor", "agy"].includes(p.source))
+          .map((p) => {
+            if (p.source === "codex") return { ...p, limits: p.limits.map((l) => ({ ...l, usedPercent: 2 })) };
+            if (p.source === "agy") return { ...p, limits: p.limits.map((l) => ({ ...l, usedPercent: 100 })) };
+            return {
+              ...p,
+              limits: p.limits.map((l) =>
+                l.label === "Grok Bot weekly" ? { ...l, usedPercent: 100 } : { ...l, usedPercent: 2 },
+              ),
+            };
+          }),
       };
     case "none":
       return withProviders(Object.values(notSetUp));
