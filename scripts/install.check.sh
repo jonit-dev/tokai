@@ -101,6 +101,26 @@ chmod -R u+w "$t"; rm -rf "$t"
 setup Linux
 run_install || { echo "FAIL linux clean install: $(tail -1 "$t/out.log")"; fail=1; }
 grep -q new "$t/home/.local/share/tokai/app/AppRun" 2>/dev/null || { echo "FAIL linux clean install: new app missing"; fail=1; }
+
+# The launcher returns at once and leaves Tokai in its own session (closing the
+# terminal does not quit it), keeps --mcp on stdio, and points APPIMAGE at itself
+# (the path "Start at login" writes).
+l="$t/home/.local/bin/tokai"
+cat >"$t/home/.local/share/tokai/app/AppRun" <<SH
+#!/bin/sh
+echo "\$\$ \$(ps -o sid= -p \$\$ | tr -d ' ') \$APPIMAGE \$*" >>"$t/apprun.log"
+[ "\$1" = --mcp ] && exec cat
+exec sleep 5
+SH
+start=$(date +%s)
+HOME="$t/home" "$l" --hidden
+[ $(($(date +%s) - start)) -lt 3 ] || { echo "FAIL linux launcher: it waits for the app"; fail=1; }
+sleep 1
+read -r pid sid appimage args <"$t/apprun.log" 2>/dev/null
+[ "$appimage $args" = "$l --hidden" ] || { echo "FAIL linux launcher: APPIMAGE or arguments are wrong: $appimage $args"; fail=1; }
+[ "$sid" = "$pid" ] || { echo "FAIL linux launcher: Tokai stays in the terminal's session"; fail=1; }
+kill "$pid" 2>/dev/null
+[ "$(echo ping | HOME="$t/home" "$l" --mcp)" = ping ] || { echo "FAIL linux launcher: --mcp lost stdio"; fail=1; }
 rm -rf "$t"
 setup Darwin
 run_install || { echo "FAIL macos clean install: $(tail -1 "$t/out.log")"; fail=1; }

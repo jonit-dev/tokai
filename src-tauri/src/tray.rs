@@ -92,7 +92,39 @@ fn watch_host() {
         });
 }
 
+/// Turns on "Start at login" at the first run only, so a user who turns it
+/// off keeps it off. Dev builds skip it: they would register the dev binary.
+fn start_at_login_once(app: &AppHandle) {
+    if cfg!(debug_assertions) {
+        return;
+    }
+    let Some(marker) =
+        crate::providers::paths::config().map(|d| d.join("tokai/login-default-applied"))
+    else {
+        return;
+    };
+    if let Err(err) = once(&marker, || app.autolaunch().enable()) {
+        eprintln!("[tokai] start at login: {err}");
+    }
+}
+
+/// Runs `f` unless `marker` exists, and writes `marker` once `f` succeeds.
+fn once<E: std::fmt::Display>(
+    marker: &std::path::Path,
+    f: impl FnOnce() -> Result<(), E>,
+) -> Result<(), String> {
+    if marker.exists() {
+        return Ok(());
+    }
+    f().map_err(|e| e.to_string())?;
+    if let Some(dir) = marker.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(marker, "").map_err(|e| e.to_string())
+}
+
 pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
+    start_at_login_once(app);
     let login_on = app.autolaunch().is_enabled().unwrap_or(false);
     let show = MenuItem::with_id(app, "show", "Show Tokai", true, None::<&str>)?;
     let refresh = MenuItem::with_id(app, "refresh", "Refresh now", true, None::<&str>)?;
@@ -311,6 +343,30 @@ fn bars_template(size: u32) -> Image<'static> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn start_at_login_turns_on_once_and_retries_after_a_failure() {
+        let dir = std::env::temp_dir().join(format!("tokai-login-{}", std::process::id()));
+        let marker = dir.join("tokai/login-default-applied");
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert!(once(&marker, || Err::<(), _>("no autostart dir")).is_err());
+        assert!(!marker.exists(), "a failed enable retries on the next run");
+
+        let mut calls = 0;
+        once(&marker, || {
+            calls += 1;
+            Ok::<_, String>(())
+        })
+        .unwrap();
+        once(&marker, || {
+            calls += 1;
+            Ok::<_, String>(())
+        })
+        .unwrap();
+        assert_eq!(calls, 1, "a user who turns it off keeps it off");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn the_warning_dot_paints_only_the_top_right_corner() {
