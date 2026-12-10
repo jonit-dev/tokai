@@ -36,7 +36,7 @@
 .hero__shot.demo {
   height: min(70dvh, 700px);
   margin-top: var(--space-xl);
-  aspect-ratio: 384 / 784;
+  aspect-ratio: 384 / 820;
   box-shadow: none;
 }
 

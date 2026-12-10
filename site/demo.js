@@ -61,6 +61,7 @@ class Demo {
       ":root{color-scheme:dark}" +
       (this.figure.dataset.demo === "hero" ? "html,body,#root{background:transparent!important}" : "");
     doc.head.append(style);
+    if (this.figure.dataset.demo === "hero") this.heroOnly(doc);
     // Any click, key or wheel inside is the visitor taking over.
     for (const type of ["pointerdown", "keydown", "wheel"]) {
       doc.addEventListener(type, (event) => event.isTrusted && this.takeOver(), { capture: true, passive: true });
@@ -68,6 +69,34 @@ class Demo {
     // Let the app paint before the frame fades in over the screenshot.
     setTimeout(() => this.figure.classList.add("is-live"), 350);
     this.start();
+  }
+
+  /**
+   * The panel demo: the frame grows with the panel (a first launch adds its
+   * "Found …" line), and anything that would open Analytics inside the small
+   * panel frame (Open Analytics…, the Use … now line) scrolls to the
+   * Analytics demo on the page instead.
+   */
+  heroOnly(doc) {
+    const grow = () => {
+      this.frame.height = String(Math.max(this.h, doc.documentElement.scrollHeight));
+    };
+    new ResizeObserver(grow).observe(doc.body);
+    grow();
+    doc.addEventListener(
+      "click",
+      (event) => {
+        const hit = event.target.closest?.("button");
+        if (!hit || !(hit.textContent.includes("Open Analytics") || hit.classList.contains("use-first"))) return;
+        event.preventDefault();
+        event.stopPropagation();
+        document.getElementById("analytics-title")?.closest("section")?.scrollIntoView({
+          behavior: REDUCED ? "auto" : "smooth",
+          block: "start",
+        });
+      },
+      { capture: true },
+    );
   }
 
   takeOver() {
