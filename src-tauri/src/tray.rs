@@ -104,7 +104,7 @@ fn start_at_login_once(app: &AppHandle) {
         return;
     };
     if let Err(err) = once(&marker, || app.autolaunch().enable()) {
-        eprintln!("[tokai] start at login: {err}");
+        log!("[tokai] start at login: {err}");
     }
 }
 
