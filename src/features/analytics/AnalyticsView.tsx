@@ -14,7 +14,15 @@ import {
   sum,
   weekGrid,
 } from "../../lib/history";
-import { type CardId, type Layout, pinnedAnalytics, RANGE_CARDS, readLayout, storeLayout } from "../../lib/layout";
+import {
+  type CardId,
+  defaultLayout,
+  type Layout,
+  pinnedAnalytics,
+  RANGE_CARDS,
+  readLayout,
+  storeLayout,
+} from "../../lib/layout";
 import { TOOL_NAMES } from "../../lib/sessions";
 import type { Appearance } from "../../lib/theme";
 import type { AnalyticsSection, AnalyticsTab, SourceId, UsageHistory, UsageSnapshot } from "../../lib/types";
@@ -23,6 +31,7 @@ import CheckupPane from "../checkup/CheckupPane";
 import SettingsPane from "../settings/SettingsPane";
 import { Board, type CardData, cardFor } from "./AnalyticsCards";
 import AnalyticsSidebar from "./AnalyticsSidebar";
+import { EditLayoutButton, LayoutBar, RangePicker } from "./HeaderControls";
 import SourcesPane from "./SourcesPane";
 
 type ProviderSource = Exclude<SourceId, "all">;
@@ -41,12 +50,6 @@ type AnalyticsViewProps = {
   onRefresh: () => Promise<void>;
   onBackToPanel: () => void;
 };
-
-const RANGES: { id: RangeKey; label: string }[] = [
-  { id: "today", label: "Today" },
-  { id: "7d", label: "7D" },
-  { id: "30d", label: "30D" },
-];
 
 const NAMES: Record<ProviderSource, string> = TOOL_NAMES;
 
@@ -68,12 +71,14 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
       ? previewSection
       : start.section,
   );
-  // Which view and lane each card sits in (Settings → Layout moves them).
+  // Which view and lane each card sits in. Edit mode drags them around.
   const [layout, setLayout] = createSignal<Layout>(readLayout());
   function changeLayout(next: Layout) {
     setLayout(next);
     storeLayout(next);
   }
+  const [editing, setEditing] = createSignal(false);
+  const dragHost = { layout, preview: setLayout, commit: changeLayout };
   const lanes = () => layout()[section()];
   const viewCards = createMemo(() => Object.values(lanes()).flat());
   /** The view shows token history, so it says when that was read. */
@@ -111,7 +116,11 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
     const timer = window.setInterval(() => void loadHistory(), HISTORY_REFRESH_MS);
     // Keeps "Updated 3m ago" current.
     const clock = window.setInterval(() => setNow(Date.now()), 30_000);
+    // Escape leaves layout edit mode (a drag in progress takes its own Escape first).
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setEditing(false);
+    window.addEventListener("keydown", onKey);
     onCleanup(() => {
+      window.removeEventListener("keydown", onKey);
       window.clearInterval(timer);
       window.clearInterval(clock);
     });
@@ -219,6 +228,7 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
                     </span>
                   )}
                 </Show>
+                <EditLayoutButton editing={editing()} onToggle={() => setEditing(!editing())} />
                 <button
                   class={`sync-btn${syncing() ? " is-syncing" : ""}`}
                   type="button"
@@ -230,20 +240,7 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
                   {syncing() ? "Syncing" : "Sync"}
                 </button>
                 <Show when={showsRange()}>
-                  <div class="range" role="group" aria-label="Range">
-                    <For each={RANGES}>
-                      {(item) => (
-                        <button
-                          class={`range__btn${range() === item.id ? " is-active" : ""}`}
-                          type="button"
-                          aria-pressed={range() === item.id}
-                          onClick={() => setRange(item.id)}
-                        >
-                          {item.label}
-                        </button>
-                      )}
-                    </For>
-                  </div>
+                  <RangePicker range={range()} onRange={setRange} />
                 </Show>
               </div>
             </div>
@@ -264,10 +261,14 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
               </p>
             </Show>
 
+            <Show when={editing()}>
+              <LayoutBar onReset={() => changeLayout(defaultLayout())} onDone={() => setEditing(false)} />
+            </Show>
+
             <div class={`analytics__content${showsRange() && (reading() || !history()) ? " is-refreshing" : ""}`}>
-              <Board lanes={lanes()} render={renderCard} />
-              <Show when={!viewCards().length}>
-                <p class="analytics__status">No cards in this view. Move cards here in Settings → Layout.</p>
+              <Board view={section()} lanes={lanes()} render={renderCard} edit={editing() ? dragHost : undefined} />
+              <Show when={!viewCards().length && !editing()}>
+                <p class="analytics__status">No cards in this view. Click Edit layout to drag cards here.</p>
               </Show>
             </div>
 

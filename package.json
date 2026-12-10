@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.node.json",
     "lint": "biome check .",
     "check:burn": "tsx src/lib/burn.check.ts",
-    "check:unit": "node --import tsx --test src/lib/*.check.ts scripts/*.test.mjs",
+    "check:unit": "node --import tsx --test src/lib/*.check.ts src/features/*/*.check.ts scripts/*.test.mjs",
     "check:dead-code": "knip",
     "check:dup": "jscpd",
     "check:arch": "node scripts/check-arch.mjs",

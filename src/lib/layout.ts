@@ -2,6 +2,7 @@
  * Where Tokai opens, and where each Analytics card sits. Both are saved on
  * this computer (localStorage) and read again at every launch.
  */
+import { createSignal } from "solid-js";
 import type { AnalyticsSection, AnalyticsTab, SourceId } from "./types.ts";
 
 // ---- Start view -----------------------------------------------------------
@@ -66,22 +67,75 @@ export function pinnedAnalytics(): { tab: AnalyticsTab; section: AnalyticsSectio
   return pinned.window === "analytics" ? pinned : { tab: "analytics", section: "usage" };
 }
 
-export function readStartView(): StartView {
+/** A saved start view, or null when there is none or it is not one. */
+function readView(key: string): StartView | null {
   try {
-    const stored = localStorage.getItem(START_VIEW_KEY);
+    const stored = localStorage.getItem(key);
     if (isStartView(stored)) return stored;
   } catch {
     // ignore quota / private mode
   }
-  return DEFAULT_START_VIEW;
+  return null;
 }
 
-export function storeStartView(view: StartView): void {
+export function readStartView(): StartView {
+  return readView(START_VIEW_KEY) ?? DEFAULT_START_VIEW;
+}
+
+const [storedView, setStoredView] = createSignal<StartView | null>(null);
+
+/** The start view, reactive: the sidebar pin and Settings → Layout show the same one. */
+export function startView(): StartView {
+  return storedView() ?? readStartView();
+}
+
+/** Where Tokai opened before a sidebar pin, so unpinning goes back there. */
+const BEFORE_PIN_KEY = "tokai.startView.beforePin";
+
+function save(key: string, value: string | null): void {
   try {
-    localStorage.setItem(START_VIEW_KEY, view);
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
   } catch {
     // ignore quota / private mode
   }
+}
+
+function writeStartView(view: StartView, beforePin: StartView | null): void {
+  setStoredView(view);
+  save(START_VIEW_KEY, view);
+  save(BEFORE_PIN_KEY, beforePin);
+}
+
+/** Settings → Open on: a choice of its own, so no pin is waiting to be undone. */
+export function storeStartView(view: StartView): void {
+  writeStartView(view, null);
+}
+
+/**
+ * What a click on a view's pin saves. Pinning remembers where Tokai opened
+ * before (a second pin keeps that first place); unpinning goes back to it,
+ * or to the default when nothing was remembered.
+ */
+export function togglePin(
+  current: StartView,
+  view: StartView,
+  beforePin: StartView | null,
+): { view: StartView; beforePin: StartView | null } {
+  if (current === view) return { view: beforePin ?? DEFAULT_START_VIEW, beforePin: null };
+  return { view, beforePin: beforePin ?? current };
+}
+
+/** A click on a view's pin in the Analytics sidebar. */
+export function clickPin(view: StartView): void {
+  const next = togglePin(readStartView(), view, readView(BEFORE_PIN_KEY));
+  writeStartView(next.view, next.beforePin);
+}
+
+/** Views in sidebar order, with the pinned one first. A start view pins at most one. */
+export function pinnedFirst<T extends { id: AnalyticsSection }>(views: readonly T[], pinned: StartView): T[] {
+  const first = views.filter((view) => pinned === `analytics:${view.id}`);
+  return [...first, ...views.filter((view) => !first.includes(view))];
 }
 
 // ---- Card layout ----------------------------------------------------------
@@ -224,11 +278,26 @@ export function moveCard(
   return next;
 }
 
-/** Move a card one place up (-1) or down (+1) in its lane. */
+/** Move a card one place up (-1) or down (+1) in its lane: Settings → Layout, for the keyboard. */
 export function nudgeCard(layout: Layout, card: CardId, step: -1 | 1): Layout {
   const at = placementOf(layout, card);
   if (!at) return layout;
   return moveCard(layout, card, { view: at.view, lane: at.lane, index: at.index + step });
+}
+
+/**
+ * Drop a card on another card: just before it, or just after it with `after`.
+ * The card leaves its old place first, so a drop inside one lane lands where it shows.
+ */
+export function dropCard(layout: Layout, card: CardId, over: CardId, after: boolean): Layout {
+  if (card === over) return layout;
+  const next = sanitizeLayout(layout);
+  const from = placementOf(next, card);
+  if (from) next[from.view][from.lane].splice(from.index, 1);
+  const at = placementOf(next, over);
+  if (!at) return layout;
+  next[at.view][at.lane].splice(at.index + (after ? 1 : 0), 0, card);
+  return next;
 }
 
 const LAYOUT_KEY = "tokai.layout.v1";

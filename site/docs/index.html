@@ -159,7 +159,7 @@
           <p>It is a normal window: drag its edges to resize it (down to 720×480), or use <strong>minimize</strong>, <strong>maximize</strong> and <strong>close</strong> at the top right. Close does what the panel's X does: back to the tray when there is one, otherwise it quits. <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>+</kbd>, <kbd>−</kbd> and <kbd>0</kbd> zoom it (the zoom is kept for next time), and <kbd>F11</kbd> toggles full screen. <strong>‹ Panel</strong> leaves full screen and maximize first.</p>
           <dl class="terms">
             <div><dt>Sources</dt><dd>The left column filters every view to one tool, or <strong>All Sources</strong>.</dd></div>
-            <div><dt>Views</dt><dd><a href="#usage">Usage</a>, <a href="#live">Live</a>, <a href="#models">Models</a> and <a href="#limits">Limits</a>. Each card can move to another view or place in <a href="#layout">Settings → Layout</a>.</dd></div>
+            <div><dt>Views</dt><dd><a href="#usage">Usage</a>, <a href="#live">Live</a>, <a href="#models">Models</a> and <a href="#limits">Limits</a>. Pin a view to open on it, and drag cards around in <a href="#layout">Edit layout</a>.</dd></div>
             <div><dt>Range</dt><dd><strong>Today</strong>, <strong>7D</strong> (default) or <strong>30D</strong>, counted from your local midnight: 7D is today and the six days before. Live and Limits always show now, so they have no range, unless you move a card that uses one there.</dd></div>
             <div><dt>Sync</dt><dd>Reads limits and token history again. History is also read when Analytics opens and every 5 minutes while it stays open.</dd></div>
             <div><dt>Updated</dt><dd>When the data was last read, plus a note when a tool's history could not be read (its last good read stays).</dd></div>
@@ -399,8 +399,10 @@
           <ul>
             <li><strong>Open on:</strong> the view Tokai shows when it starts: any panel tab (All, Claude, Codex, Cursor, OpenCode, Antigravity) or any Analytics view (Usage, Live, Models, Limits, Checkup, Sources, Settings). All is the default. A pinned tool you do not have falls back to All; a login start stays hidden in the tray.</li>
             <li><strong>Suggest which tool to use first:</strong> the All tab's “Use … first” line (on by default). <strong>Sort All by that order</strong> (off by default) also moves the suggested tools to the top of the All tab; the tabs keep their order.</li>
-            <li><strong>Analytics cards:</strong> put each of the 12 cards in any view, in one of four places (top, full width; left column; right column; bottom, full width), and order them with ↑ and ↓. <strong>Reset</strong> puts every card back.</li>
-            <li>Both are saved on this computer.</li>
+            <li><strong>Pin a view:</strong> hover Usage, Live, Models or Limits in the Analytics sidebar and click the pin. The view moves to the top of the list and Tokai opens on it. One view is pinned at a time: pinning another unpins the first. Click the pin again to unpin: Tokai opens where it did before the pin. The panel keeps the tab you left when you come back from Analytics.</li>
+            <li><strong>Edit layout:</strong> click the tiles icon beside <strong>Sync</strong> and drag any card. The other cards make room as it passes; empty places (top, left, right, bottom) show a drop zone. Drop a card on a view in the sidebar to move it there. Escape cancels a drag, <strong>Reset</strong> puts every card back, <strong>Done</strong> or Escape leaves edit mode.</li>
+            <li><strong>Analytics cards:</strong> the same layout as a list, for the keyboard: put each of the 12 cards in any view, in one of four places (top, full width; left column; right column; bottom, full width), and order them with ↑ and ↓. <strong>Reset</strong> puts every card back.</li>
+            <li>All of it is saved on this computer.</li>
           </ul>
 
           <h3 id="notifications">Notifications</h3>

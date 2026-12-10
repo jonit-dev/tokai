@@ -1,4 +1,4 @@
-import { createSignal, For } from "solid-js";
+import { For } from "solid-js";
 import {
   CARD_TITLES,
   CARD_VIEWS,
@@ -9,22 +9,21 @@ import {
   type Layout,
   moveCard,
   nudgeCard,
-  readStartView,
   START_VIEWS,
   type StartView,
+  startView,
   storeStartView,
 } from "../../lib/layout";
 import type { AnalyticsSection } from "../../lib/types";
 import UseFirstSettings from "./UseFirstSettings";
 
-/** Settings → Layout: the view Tokai opens on, the All tab's order, and where each Analytics card sits. */
+/**
+ * Settings → Layout: the view Tokai opens on, the All tab's order, and where
+ * each Analytics card sits. The quick ways are a view's pin in the Analytics
+ * sidebar and Edit layout above the cards; this list also works from the
+ * keyboard, and Open on also offers the panel tabs.
+ */
 export default function LayoutSection(props: { layout: Layout; onLayoutChange: (next: Layout) => void }) {
-  const [startView, setStartView] = createSignal<StartView>(readStartView());
-  const pick = (view: StartView) => {
-    setStartView(view);
-    storeStartView(view);
-  };
-
   /** Every card, view by view and lane by lane, as it shows. */
   const rows = () =>
     CARD_VIEWS.flatMap(({ id: view }) =>
@@ -49,13 +48,15 @@ export default function LayoutSection(props: { layout: Layout; onLayoutChange: (
           <label class="setting__label" for="start-view">
             Open on
           </label>
-          <span class="setting__hint">The view Tokai shows when it starts.</span>
+          <span class="setting__hint">
+            The view Tokai shows when it starts. You can also pin a view in the Analytics sidebar.
+          </span>
         </div>
         <select
           id="start-view"
           class="theme-picker__select layout__select"
           value={startView()}
-          onChange={(e) => pick(e.currentTarget.value as StartView)}
+          onChange={(e) => storeStartView(e.currentTarget.value as StartView)}
         >
           <For each={["Panel", "Analytics"] as const}>
             {(group) => (
@@ -74,7 +75,10 @@ export default function LayoutSection(props: { layout: Layout; onLayoutChange: (
       <div class="setting setting--divided">
         <div class="setting__text">
           <span class="setting__label">Analytics cards</span>
-          <span class="setting__hint">Put each card in any view, above, beside or below the others.</span>
+          <span class="setting__hint">
+            Put each card in any view, above, beside or below the others. Edit layout in Analytics does the same by
+            dragging.
+          </span>
         </div>
         <button
           type="button"
