@@ -4,20 +4,9 @@ import type { SourceId, UsageSnapshot } from "../lib/types";
 import { API_SEPARATE, bottomRows, noFiguresNote, resetCaption, staleLabel, unavailableNote } from "../lib/usageRows";
 import { usageTone } from "../lib/usageTone";
 import { dragFromBar, fitPanelHeight, setPanelPinned, setPanelShape } from "../lib/windowMode";
-import {
-  AgyIcon,
-  ChartIcon,
-  ClaudeIcon,
-  CloseIcon,
-  CodexIcon,
-  CursorIcon,
-  ExternalIcon,
-  ModelMark,
-  OpenCodeIcon,
-  PinIcon,
-  RefreshIcon,
-} from "./icons";
+import { ChartIcon, CloseIcon, ExternalIcon, ModelMark, PinIcon, RefreshIcon, ToolIcon } from "./icons";
 import ProgressBar from "./ProgressBar";
+import ToolWarning from "./ToolWarning";
 import UsageCards from "./UsageCards";
 
 const PIN_STORAGE_KEY = "tokai.panel.pinned";
@@ -546,29 +535,10 @@ export default function QuickPanel(props: QuickPanelProps) {
               aria-selected={source() === tab.id}
               onClick={() => setSource(tab.id)}
             >
-              <Show when={tab.id === "claude"}>
-                <span class="panel__tab-icon claude">
-                  <ClaudeIcon />
-                </span>
-              </Show>
-              <Show when={tab.id === "codex"}>
-                <span class="panel__tab-icon codex">
-                  <CodexIcon />
-                </span>
-              </Show>
-              <Show when={tab.id === "cursor"}>
-                <span class="panel__tab-icon cursor">
-                  <CursorIcon />
-                </span>
-              </Show>
-              <Show when={tab.id === "opencode"}>
-                <span class="panel__tab-icon opencode">
-                  <OpenCodeIcon />
-                </span>
-              </Show>
-              <Show when={tab.id === "agy"}>
-                <span class="panel__tab-icon agy">
-                  <AgyIcon />
+              <Show when={tab.id !== "all"}>
+                <span class={`panel__tab-icon ${tab.id}`}>
+                  <ToolIcon source={tab.id} />
+                  <ToolWarning provider={props.snapshot.providers.find((p) => p.source === tab.id)} />
                 </span>
               </Show>
               <span class="panel__tab-label">{tab.label}</span>

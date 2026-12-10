@@ -4,6 +4,7 @@ import { API_SEPARATE, bottomRows, staleLabel, unavailableNote } from "../lib/us
 import { usageTone } from "../lib/usageTone";
 import { ModelMark } from "./icons";
 import ProgressBar from "./ProgressBar";
+import ToolWarning from "./ToolWarning";
 import UseFirstHint, { createUseFirst } from "./UseFirstHint";
 
 type ProviderSource = Exclude<SourceId, "all">;
@@ -198,6 +199,7 @@ export default function UsageCards(props: {
                     onClick={() => props.onOpen(card().source)}
                   >
                     <span class="usage-card__name">{card().name}</span>
+                    <ToolWarning provider={props.snapshot.providers.find((p) => p.source === source)} />
                     <ModelMark source={card().source} />
                   </button>
                   <Show when={!card().checking} fallback={<CheckingBody name={TOOL_NAMES[source]} />}>

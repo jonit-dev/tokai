@@ -1,6 +1,6 @@
 {
   "lines": {
-    "src/components/QuickPanel.tsx": 717,
+    "src/components/QuickPanel.tsx": 687,
     "src/styles/analytics.css": 1287,
     "src/styles/panel.css": 1115,
     "src-tauri/src/alerts.rs": 752,

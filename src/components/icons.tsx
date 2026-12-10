@@ -150,6 +150,14 @@ export function AgyIcon() {
   );
 }
 
+const MARKS = { claude: ClaudeIcon, codex: CodexIcon, cursor: CursorIcon, opencode: OpenCodeIcon, agy: AgyIcon };
+
+/** A tool's bare mark, colored by its parent (the panel tabs). Nothing for an unknown tool. */
+export function ToolIcon(props: { source: string }) {
+  const Mark = MARKS[props.source as keyof typeof MARKS];
+  return Mark ? <Mark /> : null;
+}
+
 export function ModelMark(props: { source: string }) {
   if (props.source === "claude") {
     return (

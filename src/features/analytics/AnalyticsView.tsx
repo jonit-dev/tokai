@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import AnalyticsTitlebarButtons, { BackToPanel } from "../../components/AnalyticsTitlebarButtons";
 import { ChartIcon, RefreshIcon } from "../../components/icons";
+import { checkupPending, getCheckup } from "../../lib/checkup";
 import {
   ageText,
   byModel,
@@ -23,6 +24,7 @@ import {
   readLayout,
   storeLayout,
 } from "../../lib/layout";
+import "../../styles/attention.css";
 import { TOOL_NAMES } from "../../lib/sessions";
 import type { Appearance } from "../../lib/theme";
 import type { AnalyticsSection, AnalyticsTab, SourceId, UsageHistory, UsageSnapshot } from "../../lib/types";
@@ -113,6 +115,7 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
 
   onMount(() => {
     void loadHistory();
+    void getCheckup().catch(() => undefined); // lights the Checkup tab's dot
     const timer = window.setInterval(() => void loadHistory(), HISTORY_REFRESH_MS);
     // Keeps "Updated 3m ago" current.
     const clock = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -180,6 +183,9 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
                 onClick={() => setTab(id)}
               >
                 {id[0].toUpperCase() + id.slice(1)}
+                <Show when={id === "checkup" && checkupPending() > 0}>
+                  <span class="nav-dot" role="img" aria-label={`${checkupPending()} settings to fix`} />
+                </Show>
               </button>
             )}
           </For>
