@@ -65,7 +65,7 @@ export type UseFirstPlan = {
 };
 
 /** Money rows (on-demand spend, extra credits) are wallets, not limits that expire. */
-function isMoney(limit: UsageLimit): boolean {
+export function isMoney(limit: UsageLimit): boolean {
   return /\$/.test(limit.detail ?? "");
 }
 
@@ -110,7 +110,7 @@ export function mainLimit(provider: ProviderUsage, now: number): UsageLimit | nu
 }
 
 /** A limit that stops the whole tool when spent: a short window or an overall cap. */
-function wholeTool(limit: UsageLimit): boolean {
+export function wholeTool(limit: UsageLimit): boolean {
   return (
     (limit.windowSecs !== undefined && limit.windowSecs !== null && limit.windowSecs < DAY) || OVERALL.test(limit.label)
   );
