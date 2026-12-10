@@ -29,6 +29,11 @@ pub(crate) const HIDDEN_ARG: &str = "--hidden";
 static TRAY_BUILT: AtomicBool = AtomicBool::new(false);
 static ICONS: OnceLock<(Image<'static>, Image<'static>)> = OnceLock::new();
 
+/// Linux trays never show the tooltip (the tray library cannot set one there),
+/// so the same status is the menu's first line, greyed out.
+#[cfg(target_os = "linux")]
+static STATUS_ITEM: OnceLock<MenuItem<tauri::Wry>> = OnceLock::new();
+
 /// True when the panel can hide to a tray icon the user can see. Cheap: it
 /// reads flags only, so the UI thread can ask on every focus change.
 pub(crate) fn tray_mode() -> bool {
@@ -112,6 +117,12 @@ pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
             &quit,
         ],
     )?;
+    #[cfg(target_os = "linux")]
+    {
+        let status = MenuItem::with_id(app, "status", "Checking limits…", false, None::<&str>)?;
+        menu.prepend_items(&[&status, &PredefinedMenuItem::separator(app)?])?;
+        let _ = STATUS_ITEM.set(status);
+    }
 
     let (normal, _) = icons(app);
     let builder = TrayIconBuilder::with_id(TRAY_ID)
@@ -194,6 +205,14 @@ pub(crate) fn set_status(app: &AppHandle, tooltip: &str, warn: bool) {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     if shown.0.as_deref() != Some(tooltip) {
         let _ = tray.set_tooltip(Some(tooltip));
+        #[cfg(target_os = "linux")]
+        if let Some(item) = STATUS_ITEM.get() {
+            let _ = item.set_text(
+                tooltip
+                    .strip_prefix("Tokai: ")
+                    .unwrap_or("No limits to show"),
+            );
+        }
         shown.0 = Some(tooltip.to_string());
     }
     // A macOS template icon is a mask: it cannot carry a coloured dot. With
