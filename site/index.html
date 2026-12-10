@@ -10,8 +10,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,600;14..32,700&family=IBM+Plex+Mono:wght@400;500&display=swap">
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="demo.css">
     <script>document.documentElement.classList.add("js");</script>
     <script src="main.js" defer></script>
+    <script src="demo.js" defer></script>
   </head>
   <body>
     <a class="skip" href="#install">Skip to install</a>
@@ -52,9 +54,11 @@
             </div>
             <p class="hero__meta rise" id="release-meta">Free and open source, for Linux, macOS and Windows.</p>
             <p class="hero__meta rise">Works with Claude Code, Codex, Cursor, OpenCode and Antigravity.</p>
+            <p class="hero__try rise">Not a screenshot: that panel is Tokai itself, running in your browser on sample data. Click its tabs.</p>
           </div>
-          <figure class="hero__shot" data-slot="hero" data-kind="product" data-alt="The quick panel on the All tab">
+          <figure class="hero__shot demo demo--panel" data-demo="hero" data-src="demo/?mock=core&amp;firstRun" data-w="384" data-h="820" data-title="Live demo: the Tokai panel finding Claude Code, Codex and Cursor, with sample data">
             <img src="img/panel.png" width="384" height="784" alt="The Tokai panel: how much of each Claude, Codex and Cursor plan is used, and when it resets" fetchpriority="high">
+            <figcaption class="demo__caption"><span class="demo__live">Live demo · sample data</span><span class="demo__yours">Your turn: the real app</span><button class="demo__replay" type="button">Replay first launch</button></figcaption>
           </figure>
         </div>
       </section>
@@ -111,8 +115,9 @@
             <h2 id="analytics-title">Know where every token goes</h2>
             <p class="lead">By day, model and tool, from each tool’s own records. Nothing is uploaded.</p>
           </div>
-          <figure class="showcase__shot reveal" data-slot="analytics" data-kind="product" data-alt="The Analytics window, Usage view">
+          <figure class="showcase__shot reveal demo" data-demo="usage" data-src="demo/?view=analytics" data-w="1120" data-h="630" data-title="Live demo: Tokai Analytics, tokens by day and limits, with sample data" data-kind="product">
             <img src="img/analytics.png" width="1120" height="1300" alt="Analytics: tokens by day stacked by tool, share of tokens, top models and live limits" loading="lazy">
+            <figcaption class="demo__caption"><span class="demo__live">Live demo · sample data · click around</span><span class="demo__yours">Your turn: this is the real app</span></figcaption>
           </figure>
           <dl class="points">
             <div>
@@ -135,7 +140,38 @@
         <div class="container">
           <div class="showcase__head">
             <h2 id="quiet-title">Stays out of your way</h2>
+            <p class="lead">It waits in your tray. Hover for a line per tool; a dot shows up when any limit passes 80%.</p>
           </div>
+          <figure class="tray reveal" aria-label="Animation: the Tokai tray icon gets a warning dot, its tooltip lists each tool with its reset, and its menu opens">
+            <div class="tray__bar" aria-hidden="true">
+              <span class="tray__app">Terminal</span>
+              <div class="tray__icons">
+                <span class="tray__glyph tray__glyph--wifi"></span>
+                <span class="tray__glyph tray__glyph--battery"></span>
+                <div class="tray__tokai">
+                  <svg viewBox="0 0 16 16" width="14" height="14"><rect x="3" y="7" width="2" height="6" rx="1"/><rect x="7" y="3" width="2" height="10" rx="1"/><rect x="11" y="5" width="2" height="8" rx="1"/></svg>
+                  <span class="tray__dot"></span>
+                  <span class="tray__pointer"></span>
+                  <div class="tray__tip" aria-hidden="true">
+                    <b>Tokai</b>
+                    <span>Claude 74% · resets in 3d 4h</span>
+                    <span>Codex 47% · resets in 4d 1h</span>
+                    <span>Cursor 58% (Grok Bot weekly 86%) · resets in 18d 2h</span>
+                  </div>
+                  <div class="tray__menu" aria-hidden="true">
+                    <span class="tray__status">Claude 74%, Codex 47%, Cursor 58% (Grok Bot weekly 86%)</span>
+                    <hr>
+                    <span>Show Tokai</span><span>Refresh now</span><span>Open Analytics…</span>
+                    <hr>
+                    <span class="tray__check">Start at login</span>
+                    <hr>
+                    <span>Quit Tokai</span>
+                  </div>
+                </div>
+                <span class="tray__clock">Wed 10:42</span>
+              </div>
+            </div>
+          </figure>
           <dl class="points">
             <div>
               <dt>Lives in your tray</dt>
@@ -159,8 +195,9 @@
             <h2 id="live-title">Watch the burn live</h2>
             <p class="lead">When a limit runs out at today’s pace, and what spends it.</p>
           </div>
-          <figure class="showcase__shot reveal" data-slot="live" data-kind="product" data-alt="The Analytics window, Live view">
+          <figure class="showcase__shot reveal demo" data-demo="live" data-src="demo/?view=analytics&amp;section=live" data-w="1120" data-h="630" data-title="Live demo: Tokai's Live view, burn rate and quota, with sample data" data-kind="product">
             <img src="img/live.png" width="1120" height="1560" alt="Live view: burn-rate gauge against the sustainable pace, a weekly quota chart with run-out projections, active sessions with their subagents and warning flags, and the daily agent peaks" loading="lazy">
+            <figcaption class="demo__caption"><span class="demo__live">Live demo · sample data · click around</span><span class="demo__yours">Your turn: this is the real app</span></figcaption>
           </figure>
           <dl class="points">
             <div>
@@ -185,8 +222,9 @@
             <h2 id="checkup-title">Find what wastes tokens</h2>
             <p class="lead">Checkup reads your Claude Code and Codex settings and your recent sessions, and tells you what to change.</p>
           </div>
-          <figure class="showcase__shot reveal" data-slot="checkup" data-kind="product" data-alt="The Checkup tab">
+          <figure class="showcase__shot reveal demo" data-demo="checkup" data-src="demo/?view=analytics&amp;tab=checkup" data-w="1120" data-h="630" data-title="Live demo: Tokai Checkup, settings against targets, with sample data" data-kind="product">
             <img src="img/checkup.png" width="1120" height="1700" alt="Checkup: each Claude Code and Codex setting against its target, with a fix prompt to copy for every one that misses" loading="lazy">
+            <figcaption class="demo__caption"><span class="demo__live">Live demo · sample data · click around</span><span class="demo__yours">Your turn: this is the real app</span></figcaption>
           </figure>
           <dl class="points">
             <div>

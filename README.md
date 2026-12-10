@@ -253,7 +253,7 @@ On Linux the app runs through XWayland by default (`GDK_BACKEND=x11,wayland`, un
 | `src-tauri/src/mcp.rs` | `tokai --mcp`: the read-only MCP server |
 | `src/components/`, `src/features/` | The panel, Analytics, Checkup, Sources and Settings (SolidJS) |
 | `src/mocks/` | Sample data for the browser preview |
-| `site/` | The download page, the guide (`site/docs/`) and install scripts (GitHub Pages) |
+| `site/` | The download page (with live demos of the app on sample data, `site/demo.js`), the guide (`site/docs/`) and install scripts (GitHub Pages) |
 
 ## Preview with sample data
 

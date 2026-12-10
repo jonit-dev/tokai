@@ -175,6 +175,9 @@
 /* ---------- Install: the command for your system ---------- */
 
 .install {
+  /* Land #install right under the sticky nav (72px plus its 1px rule), so the
+     section's top rule sits under the nav's instead of a second line 24px lower. */
+  scroll-margin-top: calc(72px - var(--space-3xl));
   padding-block: var(--section-gap-s);
   background: var(--color-paper-2);
   border-block: var(--rule-hair) solid var(--color-rule);
