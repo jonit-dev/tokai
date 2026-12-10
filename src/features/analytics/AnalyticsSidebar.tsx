@@ -1,5 +1,7 @@
 import { For } from "solid-js";
+import { PinIcon } from "../../components/icons";
 import { SOURCE_ORDER } from "../../lib/history";
+import { DEFAULT_START_VIEW, type StartView, startView, storeStartView } from "../../lib/layout";
 import { TOOL_NAMES } from "../../lib/sessions";
 import type { AnalyticsSection, SourceId } from "../../lib/types";
 
@@ -13,6 +15,8 @@ const VIEWS: [AnalyticsSection, string][] = [
 /**
  * The Sources filter and the Views of the Analytics tab. On Checkup, Sources
  * and Settings nothing is marked, and a click goes to that Analytics view.
+ * Hovering a view shows a pin: a pinned view is the one Tokai opens on.
+ * In layout edit mode, a card dropped on a view moves there (`data-view`).
  */
 export default function AnalyticsSidebar(props: {
   source: SourceId;
@@ -23,6 +27,8 @@ export default function AnalyticsSidebar(props: {
   onSection: (id: AnalyticsSection) => void;
 }) {
   const mark = (on: boolean) => `side__btn${props.active && on ? " is-active" : ""}`;
+  const pinned = startView;
+  const togglePin = (view: StartView) => storeStartView(pinned() === view ? DEFAULT_START_VIEW : view);
   return (
     <aside class="analytics__sidebar">
       <div>
@@ -40,11 +46,26 @@ export default function AnalyticsSidebar(props: {
       <div>
         <div class="side__group-label">Views</div>
         <For each={VIEWS}>
-          {([id, label]) => (
-            <button class={mark(props.section === id)} type="button" onClick={() => props.onSection(id)}>
-              {label}
-            </button>
-          )}
+          {([id, label]) => {
+            const view: StartView = `analytics:${id}`;
+            return (
+              <div class={`side__row${pinned() === view ? " is-pinned" : ""}`} data-view={id}>
+                <button class={mark(props.section === id)} type="button" onClick={() => props.onSection(id)}>
+                  {label}
+                </button>
+                <button
+                  class="side__pin"
+                  type="button"
+                  aria-pressed={pinned() === view}
+                  aria-label={pinned() === view ? `Unpin ${label}` : `Pin ${label}`}
+                  title={pinned() === view ? "Tokai opens on this view. Click to unpin." : "Open Tokai on this view"}
+                  onClick={() => togglePin(view)}
+                >
+                  <PinIcon />
+                </button>
+              </div>
+            );
+          }}
         </For>
       </div>
     </aside>

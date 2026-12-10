@@ -2,6 +2,7 @@
  * Where Tokai opens, and where each Analytics card sits. Both are saved on
  * this computer (localStorage) and read again at every launch.
  */
+import { createSignal } from "solid-js";
 import type { AnalyticsSection, AnalyticsTab, SourceId } from "./types.ts";
 
 // ---- Start view -----------------------------------------------------------
@@ -76,7 +77,15 @@ export function readStartView(): StartView {
   return DEFAULT_START_VIEW;
 }
 
+const [storedView, setStoredView] = createSignal<StartView | null>(null);
+
+/** The start view, reactive: the sidebar pin and Settings → Layout show the same one. */
+export function startView(): StartView {
+  return storedView() ?? readStartView();
+}
+
 export function storeStartView(view: StartView): void {
+  setStoredView(view);
   try {
     localStorage.setItem(START_VIEW_KEY, view);
   } catch {
@@ -224,11 +233,19 @@ export function moveCard(
   return next;
 }
 
-/** Move a card one place up (-1) or down (+1) in its lane. */
-export function nudgeCard(layout: Layout, card: CardId, step: -1 | 1): Layout {
-  const at = placementOf(layout, card);
+/**
+ * Drop a card on another card: just before it, or just after it with `after`.
+ * The card leaves its old place first, so a drop inside one lane lands where it shows.
+ */
+export function dropCard(layout: Layout, card: CardId, over: CardId, after: boolean): Layout {
+  if (card === over) return layout;
+  const next = sanitizeLayout(layout);
+  const from = placementOf(next, card);
+  if (from) next[from.view][from.lane].splice(from.index, 1);
+  const at = placementOf(next, over);
   if (!at) return layout;
-  return moveCard(layout, card, { view: at.view, lane: at.lane, index: at.index + step });
+  next[at.view][at.lane].splice(at.index + (after ? 1 : 0), 0, card);
+  return next;
 }
 
 const LAYOUT_KEY = "tokai.layout.v1";

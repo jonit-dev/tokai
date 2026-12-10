@@ -166,7 +166,7 @@ Ten themes (Tokyo Night, Catppuccin Mocha, Dracula, Nord, One Dark, Gruvbox Dark
 
 **Keep text readable** (on by default) raises a translucent window's opacity just enough that text keeps its contrast. On a Linux X11 session it follows the desktop around the panel; on Wayland, macOS and Windows it uses a minimum that reads on any background. Turn it off to use exactly the opacity you set.
 
-**Settings → Layout** picks the view Tokai opens on (any panel tab or Analytics view), turns the **Use … first** line on or off and can sort the All tab by it (tabs keep their order), and sets where each Analytics card sits: in which view, above, beside or below the others, in any order. All of it is saved on this computer.
+**Pin a view:** hover a view in the Analytics sidebar and click its pin, and Tokai opens on that view. Click the pin again to unpin. **Edit layout** (the tiles icon beside Sync) lets you drag Analytics cards: the others make room, and a card dropped on a view in the sidebar moves there. Escape cancels a drag, **Reset** restores the default. **Settings → Layout** still picks any start view, panel tabs included, and turns the **Use … first** line on or off. All of it is saved on this computer.
 
 ## Supported tools
 

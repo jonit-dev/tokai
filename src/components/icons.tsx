@@ -37,6 +37,18 @@ export function PinIcon() {
   );
 }
 
+/** Four tiles: the layout edit mode of Analytics. */
+export function LayoutIcon() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <rect x="2.25" y="2.25" width="5" height="6.5" rx="1.2" />
+      <rect x="8.75" y="2.25" width="5" height="3.5" rx="1.2" />
+      <rect x="8.75" y="7.25" width="5" height="6.5" rx="1.2" />
+      <rect x="2.25" y="10.25" width="5" height="3.5" rx="1.2" />
+    </svg>
+  );
+}
+
 export function CloseIcon() {
   return (
     <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">

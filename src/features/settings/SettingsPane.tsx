@@ -1,7 +1,6 @@
 import { For } from "solid-js";
 import InfoTip from "../../components/InfoTip";
 import { readability } from "../../lib/backdrop";
-import type { Layout } from "../../lib/layout";
 import { effectiveOpacity } from "../../lib/readability";
 import { type Appearance, MIN_OPACITY, WHOLE_WINDOW_OPACITY } from "../../lib/theme";
 import LayoutSection from "./LayoutSection";
@@ -25,8 +24,6 @@ export default function SettingsPane(props: {
   refreshMs: number;
   refreshOptions: readonly RefreshOption[];
   onRefreshInterval: (ms: number) => void;
-  layout: Layout;
-  onLayoutChange: (next: Layout) => void;
 }) {
   const percent = () => Math.round(props.appearance.opacity * 100);
   const readableHint = () => {
@@ -169,7 +166,7 @@ export default function SettingsPane(props: {
         </div>
       </section>
 
-      <LayoutSection layout={props.layout} onLayoutChange={props.onLayoutChange} />
+      <LayoutSection />
 
       <NotificationsSection />
 

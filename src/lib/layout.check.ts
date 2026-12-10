@@ -4,14 +4,15 @@
  */
 import {
   defaultLayout,
+  dropCard,
   type Layout,
   moveCard,
-  nudgeCard,
   placementOf,
   readLayout,
   readStartView,
   resolveStartView,
   sanitizeLayout,
+  startView,
   storeLayout,
   storeStartView,
 } from "./layout.ts";
@@ -32,6 +33,9 @@ const store = new Map<string, string>();
 assert(readStartView() === "panel:all", "no saved start view should open the All tab");
 storeStartView("analytics:live");
 assert(readStartView() === "analytics:live", "a saved start view is not read back");
+assert(startView() === "analytics:live", "the start view signal does not follow a store");
+storeStartView("analytics:models");
+assert(startView() === "analytics:models", "the start view signal kept an old pin");
 store.set("tokai.startView", "panel:nope");
 assert(readStartView() === "panel:all", "an unknown saved start view should fall back to All");
 
@@ -57,14 +61,23 @@ assert(
   let layout = moveCard(defaultLayout(), "heatmap", { view: "live", lane: "top", index: 0 });
   assert(same(placementOf(layout, "heatmap"), { view: "live", lane: "top", index: 0 }), "heatmap did not move to Live");
   assert(!layout.usage.left.includes("heatmap"), "heatmap stays in Usage after the move");
-  layout = nudgeCard(layout, "share", -1);
-  assert(same(layout.usage.left, ["share", "tokens", "top-models"]), `nudge up gave ${layout.usage.left}`);
-  layout = nudgeCard(layout, "share", -1);
-  assert(layout.usage.left[0] === "share", "nudging the first card up moved it");
-  layout = nudgeCard(layout, "top-models", 1);
-  assert(layout.usage.left[layout.usage.left.length - 1] === "top-models", "nudging the last card down moved it");
-  layout = nudgeCard(layout, "tokens", 1);
-  assert(same(layout.usage.left, ["share", "top-models", "tokens"]), `nudge down gave ${layout.usage.left}`);
+  // Drag and drop: before or after another card, in the same lane or another one.
+  layout = dropCard(layout, "share", "tokens", false);
+  assert(same(layout.usage.left, ["share", "tokens", "top-models"]), `drop before gave ${layout.usage.left}`);
+  layout = dropCard(layout, "share", "tokens", true);
+  assert(same(layout.usage.left, ["tokens", "share", "top-models"]), `drop just after gave ${layout.usage.left}`);
+  layout = dropCard(layout, "tokens", "top-models", true);
+  assert(same(layout.usage.left, ["share", "top-models", "tokens"]), `drop after the last gave ${layout.usage.left}`);
+  assert(dropCard(layout, "tokens", "tokens", true) === layout, "a drop on itself changed the layout");
+  layout = dropCard(layout, "limits-now", "share", false);
+  assert(same(layout.usage.left, ["limits-now", "share", "top-models", "tokens"]), "a drop from the other column");
+  assert(!layout.usage.right.length, "the dropped card stayed in its old column");
+  layout = dropCard(layout, "burn", "heatmap", true);
+  assert(
+    same(placementOf(layout, "burn"), { view: "live", lane: "top", index: 1 }),
+    "a drop does not follow its target",
+  );
+  assert(allCards(layout).length === 12, "a drop lost or added a card");
   const fresh = defaultLayout();
   moveCard(fresh, "stats", { view: "models", lane: "bottom" });
   assert(same(fresh, defaultLayout()), "moveCard changed the layout it was given");
