@@ -14,7 +14,7 @@ cpSync("site", out, { recursive: true });
 // The landing page and the guide (site/docs/) show these.
 const shots = [
   ...["panel", "first-run", "analytics", "live", "subagents", "models", "limits"],
-  ...["checkup", "autofix", "sources", "settings"],
+  ...["checkup", "autofix", "sources", "settings", "edit-layout"],
 ];
 for (const shot of shots) {
   cpSync(`docs/screenshots/${shot}.png`, `${out}/img/${shot}.png`);
