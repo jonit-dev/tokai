@@ -125,6 +125,9 @@ jobs:
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write # start the Pages workflow below
     steps:
       # Every release credits what changed and who did it (AGENTS.md, Releases):
       # GitHub lists the pull requests merged since the last published release,
@@ -154,3 +157,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release edit "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --draft=false
+
+      # A release made with GITHUB_TOKEN starts no other workflow on its own;
+      # a dispatch does. The site's live demo then runs this release.
+      - name: Refresh the site's live demo
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pages.yml --repo "${GITHUB_REPOSITORY}" --ref main

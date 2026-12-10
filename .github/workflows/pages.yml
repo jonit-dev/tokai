@@ -1,7 +1,9 @@
 name: Pages
 
 # Publishes the download page and the install scripts to
-# https://rsaz.github.io/tokai/ whenever they change on main.
+# https://rsaz.github.io/tokai/ whenever they change on main, and after each
+# release (release.yml starts it), so the page's live demo runs what people
+# download.
 
 on:
   push:
@@ -32,9 +34,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the tags, to find the latest release
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The page's live demos (site/demo.js) run the app's web build on sample
+      # data: built from the latest stable release, not main, so the demo never
+      # shows work that has not shipped.
+      - name: Live demo from the latest release
+        run: |
+          set -euo pipefail
+          tag="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -v -- '-' | head -n 1)"
+          echo "Live demo from $tag"
+          git worktree add --detach "$RUNNER_TEMP/demo" "$tag"
+          cd "$RUNNER_TEMP/demo"
+          npm ci --no-audit --no-fund
+          npx vite build --base ./ --outDir "$GITHUB_WORKSPACE/_demo" --emptyOutDir
       - run: node scripts/build-site.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
