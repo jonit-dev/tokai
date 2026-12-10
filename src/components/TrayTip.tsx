@@ -21,6 +21,8 @@ export default function TrayTip() {
   let box: HTMLDivElement | undefined;
 
   const load = async () => {
+    // Every update, so a theme picked after the first hover applies too.
+    applyTheme(getThemeById(getStoredThemeId()), { translucent: true, opacity: CARD_OPACITY, readable: false });
     const next = isTauri()
       ? await invoke<Card | null>("tray_tip")
       : trayTip(trayRings(await getUsageSnapshot(), [], Date.now() / 1000));
@@ -34,7 +36,6 @@ export default function TrayTip() {
   };
 
   onMount(() => {
-    applyTheme(getThemeById(getStoredThemeId()), { translucent: true, opacity: CARD_OPACITY, readable: false });
     void load();
     if (!isTauri()) return;
     const stop = listen("tray-tip", () => void load());

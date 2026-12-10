@@ -7,6 +7,7 @@
 //! the session bus every few seconds, so turning a tray extension on or off
 //! takes effect without a restart, and the UI thread never waits on D-Bus.
 
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
@@ -104,12 +105,18 @@ fn watch_host(app: &AppHandle) {
         });
 }
 
-/// Every "Start at login" check item, one per tray menu, kept in step.
-static LOGIN_ITEMS: Mutex<Vec<CheckMenuItem<Wry>>> = Mutex::new(Vec::new());
+/// Every "Start at login" check item, one per tray menu (keyed by tray id), kept in step.
+static LOGIN_ITEMS: Mutex<BTreeMap<String, CheckMenuItem<Wry>>> = Mutex::new(BTreeMap::new());
+
+fn login_items() -> std::sync::MutexGuard<'static, BTreeMap<String, CheckMenuItem<Wry>>> {
+    LOGIN_ITEMS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 /// The actions every tray menu ends with. Their clicks reach the one app-wide
 /// handler `setup` registers (Tauri runs each menu handler for every menu).
-pub(super) fn actions_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+pub(super) fn actions_menu(app: &AppHandle, tray: &str) -> tauri::Result<Menu<Wry>> {
     let login_on = app.autolaunch().is_enabled().unwrap_or(false);
     let show = MenuItem::with_id(app, "show", "Show Tokai", true, None::<&str>)?;
     let refresh = MenuItem::with_id(app, "refresh", "Refresh now", true, None::<&str>)?;
@@ -129,11 +136,13 @@ pub(super) fn actions_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &quit,
         ],
     )?;
-    LOGIN_ITEMS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .push(login);
+    login_items().insert(tray.to_string(), login);
     Ok(menu)
+}
+
+/// Drops a removed tray's login item.
+pub(super) fn forget_menu(tray: &str) {
+    login_items().remove(tray);
 }
 
 /// Windows and macOS report clicks; Linux trays only open the menu.
@@ -149,7 +158,7 @@ pub(super) fn on_click(tray: &TrayIcon, event: &TrayIconEvent) {
 }
 
 pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
-    let menu = actions_menu(app)?;
+    let menu = actions_menu(app, TRAY_ID)?;
     #[cfg(target_os = "linux")]
     {
         let status_item =
@@ -190,11 +199,7 @@ pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
                     log!("[tokai] start at login: {err}");
                 }
                 let on = autolaunch.is_enabled().unwrap_or(false);
-                for item in LOGIN_ITEMS
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .iter()
-                {
+                for item in login_items().values() {
                     let _ = item.set_checked(on);
                 }
             }

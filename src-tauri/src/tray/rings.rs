@@ -17,7 +17,7 @@ use tauri::{
     AppHandle, Wry,
 };
 
-use super::{actions_menu, on_click, tip, TRAY_ID};
+use super::{actions_menu, forget_menu, on_click, tip, TRAY_ID};
 
 /// A ring from the panel: RGBA pixels of a square icon, and its text.
 #[derive(Deserialize)]
@@ -64,7 +64,7 @@ fn put_lines(
 }
 
 fn build(app: &AppHandle, ring: &Ring, icon: Image<'static>) -> tauri::Result<Shown> {
-    let menu = actions_menu(app)?;
+    let menu = actions_menu(app, &tray_id(&ring.id))?;
     let items = put_lines(app, &menu, &ring.lines)?;
     TrayIconBuilder::with_id(tray_id(&ring.id))
         .icon(icon)
@@ -119,7 +119,10 @@ pub(crate) fn set_rings(app: &AppHandle, rings: Vec<Ring>, card: serde_json::Val
     shown.retain(|tool, _| {
         let keep = rings.iter().any(|r| &r.id == tool);
         if !keep {
-            let _ = app.remove_tray_by_id(&tray_id(tool));
+            let id = tray_id(tool);
+            tip::forget(app, &id.as_str().into());
+            forget_menu(&id);
+            let _ = app.remove_tray_by_id(&id);
         }
         keep
     });
