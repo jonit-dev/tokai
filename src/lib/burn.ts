@@ -27,6 +27,11 @@ export type Weekly = {
   end: number;
   /** When the meter was read (the provider's fetchedAt), unix seconds. */
   seenAt?: number | null;
+  /**
+   * Drawn from the meter alone: the tool's token records are not split by
+   * this limit (Cursor's pools), so token curves would mislead.
+   */
+  meterOnly?: boolean;
 };
 
 /**
@@ -60,6 +65,34 @@ export function weeklyOf(provider: ProviderUsage): Weekly | null {
     end: limit.resetsAt,
     seenAt: provider.fetchedAt ?? null,
   };
+}
+
+/** Money rows (on-demand spend, extra credits) are wallets, not windows to pace. */
+function isMoney(limit: UsageLimit): boolean {
+  return /\$/.test(limit.detail ?? "");
+}
+
+/**
+ * The limits Analytics → Live draws for a provider. A provider with an
+ * overall weekly limit keeps exactly that one (`weeklyOf`). A monthly plan
+ * (Cursor) has no such limit, so every row with a window and a reset is drawn
+ * on its own (Cursor models, Other models, Grok Bot weekly), each from its
+ * meter only: the tool's tokens are one pool for all of them.
+ */
+export function liveLimits(provider: ProviderUsage): Weekly[] {
+  const weekly = weeklyOf(provider);
+  if (weekly) return [weekly];
+  return provider.limits
+    .filter((l) => !isMoney(l) && l.resetsAt && l.windowSecs)
+    .map((limit) => ({
+      source: provider.source,
+      name: provider.name,
+      limit,
+      start: (limit.resetsAt as number) - (limit.windowSecs as number),
+      end: limit.resetsAt as number,
+      seenAt: provider.fetchedAt ?? null,
+      meterOnly: true,
+    }));
 }
 
 function fresh(b: HourBucket): number {
@@ -98,9 +131,31 @@ export type Burn = {
   idealPct: number;
   /** ratePct / idealPct; null once the limit is spent. */
   multiple: number | null;
-  tokensPerHour: number;
+  /** Null when drawn from the meter alone (no tokens to count). */
+  tokensPerHour: number | null;
   hoursLeft: number;
 };
+
+/**
+ * The gauge from the meter alone: the average %/h since the window began
+ * against the pace that would last to the reset. For limits whose tokens
+ * cannot be told apart (`meterOnly`).
+ */
+export function burnAverage(w: Weekly, now: number): Burn | null {
+  const used = w.limit.usedPercent;
+  const elapsed = (now - w.start) / HOUR;
+  if (used <= 0 || elapsed < 0.25 || now >= w.end) return null;
+  const ratePct = used / elapsed;
+  const hoursLeft = (w.end - now) / HOUR;
+  const idealPct = Math.max(100 - used, 0) / Math.max(hoursLeft, 1 / 6);
+  return {
+    ratePct,
+    idealPct,
+    multiple: used >= 100 || idealPct <= 0 ? null : ratePct / idealPct,
+    tokensPerHour: null,
+    hoursLeft,
+  };
+}
 
 /** The gauge's numbers, or null when there are no measured tokens to calibrate with. */
 export function burnNow(buckets: HourBucket[], w: Weekly, now: number): Burn | null {
