@@ -15,7 +15,8 @@ const VIEWS: [AnalyticsSection, string][] = [
 /**
  * The Sources filter and the Views of the Analytics tab. On Checkup, Sources
  * and Settings nothing is marked, and a click goes to that Analytics view.
- * Hovering a view shows a pin: a pinned view is the one Tokai opens on.
+ * Hovering a view shows a pin: the pinned view moves to the top of the list
+ * and is the one Tokai opens on.
  * In layout edit mode, a card dropped on a view moves there (`data-view`).
  */
 export default function AnalyticsSidebar(props: {
@@ -29,6 +30,11 @@ export default function AnalyticsSidebar(props: {
   const mark = (on: boolean) => `side__btn${props.active && on ? " is-active" : ""}`;
   const pinned = startView;
   const togglePin = (view: StartView) => storeStartView(pinned() === view ? DEFAULT_START_VIEW : view);
+  /** The pinned view first, the others in their usual order. Only one view is pinned at a time. */
+  const views = () => {
+    const first = VIEWS.filter(([id]) => pinned() === `analytics:${id}`);
+    return [...first, ...VIEWS.filter((view) => !first.includes(view))];
+  };
   return (
     <aside class="analytics__sidebar">
       <div>
@@ -45,7 +51,7 @@ export default function AnalyticsSidebar(props: {
 
       <div>
         <div class="side__group-label">Views</div>
-        <For each={VIEWS}>
+        <For each={views()}>
           {([id, label]) => {
             const view: StartView = `analytics:${id}`;
             return (
