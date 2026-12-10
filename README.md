@@ -200,13 +200,13 @@ Where each sign-in and log is read on Linux, macOS and Windows: [docs/platforms.
 - **Undo an Auto Fix.** Copy the `.tokai-backup` file back over the original.
 - **No tray icon on GNOME.** Install or enable the AppIndicator extension; Tokai switches to the tray without a restart.
 - **A keyboard shortcut** (`Ctrl+Shift+U`) toggles the panel where the desktop allows app shortcuts. On GNOME Wayland, add a custom shortcut in Settings that runs `tokai --toggle`.
-- **Start at login** is on after the first run. Turn it off in the tray menu; it stays off.
+- **Start at login** is in the tray menu.
 
 ## Uninstall
 
 - **macOS:** turn off Start at login, then drag Tokai from Applications to the Trash.
 - **Windows:** Settings → Apps → Installed apps → Tokai → Uninstall.
-- **Linux:** remove the `.deb` or `.rpm` with your package manager. For the script's AppImage install, it printed the exact command at the end; it removes `~/.local/share/tokai`, `~/.local/bin/tokai` and Tokai's menu entry and icon.
+- **Linux:** remove the `.deb` or `.rpm` with your package manager. For the script's AppImage install, it printed the exact command at the end; it removes `~/.local/share/tokai`, `~/.local/bin/tokai`, Tokai's menu entry and icon, and its Start at login entry (`~/.config/autostart/Tokai.desktop`).
 
 ## Platform status
 

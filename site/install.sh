@@ -198,6 +198,8 @@ export APPIMAGE="$bin/tokai"
 [ "\$1" = "--mcp" ] && exec "\$app" "\$@"
 log="\${XDG_CACHE_HOME:-\$HOME/.cache}/tokai"
 mkdir -p "\$log"
+# Keep the log small: past 1 MB it moves to launch.log.1 (one older copy).
+[ "\$(wc -c 2>/dev/null <"\$log/launch.log" || echo 0)" -gt 1048576 ] && mv -f "\$log/launch.log" "\$log/launch.log.1"
 exec setsid -f "\$app" "\$@" >>"\$log/launch.log" 2>&1 </dev/null
 LAUNCHER
     chmod +x "$bin/tokai"
@@ -228,7 +230,7 @@ DESKTOP
     *":$bin:"*) ;;
     *) say "Add $bin to your PATH to start it as 'tokai' from a terminal." ;;
   esac
-  say "To remove it: rm -rf $home $bin/tokai $apps/tokai.desktop $icons/tokai.png $HOME/.config/autostart/Tokai.desktop"
+  say "To remove it: rm -rf $home $bin/tokai $apps/tokai.desktop $icons/tokai.png ${XDG_CONFIG_HOME:-$HOME/.config}/autostart/Tokai.desktop"
 }
 
 case "$(uname -s)" in

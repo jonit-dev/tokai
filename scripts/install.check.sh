@@ -121,6 +121,14 @@ read -r pid sid appimage args <"$t/apprun.log" 2>/dev/null
 [ "$sid" = "$pid" ] || { echo "FAIL linux launcher: Tokai stays in the terminal's session"; fail=1; }
 kill "$pid" 2>/dev/null
 [ "$(echo ping | HOME="$t/home" "$l" --mcp)" = ping ] || { echo "FAIL linux launcher: --mcp lost stdio"; fail=1; }
+# The launch log stays small: past 1 MB it moves to launch.log.1, and the first
+# launch (no log yet) prints nothing.
+c="$t/home/.cache/tokai"
+rm -rf "$c"
+[ -z "$(HOME="$t/home" XDG_CACHE_HOME= "$l" --hidden 2>&1)" ] || { echo "FAIL linux launcher: it prints to the terminal"; fail=1; }
+head -c 1100000 /dev/zero >"$c/launch.log"
+HOME="$t/home" XDG_CACHE_HOME= "$l" --hidden
+[ -f "$c/launch.log.1" ] && [ "$(wc -c <"$c/launch.log")" -lt 1048576 ] || { echo "FAIL linux launcher: launch.log is not capped"; fail=1; }
 rm -rf "$t"
 setup Darwin
 run_install || { echo "FAIL macos clean install: $(tail -1 "$t/out.log")"; fail=1; }
