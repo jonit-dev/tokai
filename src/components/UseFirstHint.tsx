@@ -1,7 +1,14 @@
 import { createMemo, Show } from "solid-js";
 import { openAnalyticsOn, readUseFirst } from "../lib/layout";
 import type { UsageSnapshot } from "../lib/types";
-import { orderByUseFirst, type UseFirst, useFirstDetail, useFirstOrder, useFirstTitle } from "../lib/useFirst";
+import {
+  orderByUseFirst,
+  type UseFirst,
+  useFirstDetail,
+  useFirstNext,
+  useFirstPlan,
+  useFirstTitle,
+} from "../lib/useFirst";
 import { ModelMark } from "./icons";
 
 const NAMES: Record<UseFirst["source"], string> = {
@@ -21,12 +28,15 @@ export function createUseFirst(props: { snapshot: UsageSnapshot; savedAt: number
   const prefs = readUseFirst();
   return createMemo(() => {
     const now = Math.floor(Date.now() / 1000);
-    const order = prefs.hint ? useFirstOrder(props.snapshot.providers, now) : [];
+    const plan = prefs.hint ? useFirstPlan(props.snapshot.providers, now) : { order: [], next: null };
+    const order = plan.order;
     // Shown once every tool has answered and the figures are this launch's.
     const settled = !props.snapshot.pending?.length && props.savedAt === null;
     return {
       now,
       first: settled ? (order[0] ?? null) : null,
+      /** "Cursor models · Grok Bot weekly full, resets in 3h · Next: Claude" */
+      next: settled ? useFirstNext(plan, now) : null,
       /** The All tab's cards: suggested tools first when Settings asks for it. */
       arrange: <T extends UseFirst["source"]>(sources: T[]) =>
         prefs.hint && prefs.sort ? orderByUseFirst(sources, order) : sources,
@@ -34,21 +44,38 @@ export function createUseFirst(props: { snapshot: UsageSnapshot; savedAt: number
   });
 }
 
-/** "Use Codex first   ~40% unused at reset in 6h ›": opens Analytics → Limits. */
-export default function UseFirstHint(props: { item: UseFirst | null; now: number; onOpenAnalytics: () => void }) {
+/**
+ * "Use Codex now   60% left · resets in 6h ›", with "Weekly limit · Next: Cursor"
+ * under it: opens Analytics → Limits.
+ */
+export default function UseFirstHint(props: {
+  hint: { first: UseFirst | null; next: string | null; now: number };
+  onOpenAnalytics: () => void;
+}) {
   const open = () => {
     openAnalyticsOn("limits");
     props.onOpenAnalytics();
   };
   return (
-    <Show when={props.item}>
+    <Show when={props.hint.first}>
       {(item) => (
-        <button type="button" class="use-first" title={useFirstTitle(item(), props.now)} onClick={open} data-no-drag>
+        <button
+          type="button"
+          class="use-first"
+          title={useFirstTitle(item(), props.hint.now)}
+          onClick={open}
+          data-no-drag
+        >
           <ModelMark source={item().source} />
-          <span class="use-first__lead">
-            Use <strong>{NAMES[item().source]}</strong> first
+          <span class="use-first__text">
+            <span class="use-first__row">
+              <span class="use-first__lead">
+                Use <strong>{NAMES[item().source]}</strong> now
+              </span>
+              <span class="use-first__detail">{useFirstDetail(item(), props.hint.now)}</span>
+            </span>
+            <Show when={props.hint.next}>{(next) => <span class="use-first__next">{next()}</span>}</Show>
           </span>
-          <span class="use-first__detail">{useFirstDetail(item(), props.now)}</span>
           <span class="use-first__chevron" aria-hidden="true">
             ›
           </span>

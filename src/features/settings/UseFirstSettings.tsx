@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 import { readUseFirst, storeUseFirst, type UseFirstPrefs } from "../../lib/layout";
 
-/** Settings → Layout: the All tab's "Use … first" line, and whether its cards follow it. */
+/** Settings → Layout: the All tab's "Use … now" line, and whether its cards follow it. */
 export default function UseFirstSettings() {
   const [prefs, setPrefs] = createSignal<UseFirstPrefs>(readUseFirst());
   const flip = (key: keyof UseFirstPrefs) => {
@@ -34,13 +34,13 @@ export default function UseFirstSettings() {
     <>
       {toggle(
         "hint",
-        "Suggest which tool to use first",
-        "On the All tab: the tool whose limit resets soonest with room left, so it does not go unused.",
+        "Suggest which tool to use now",
+        "On the All tab: the tool to use now (room left, soonest reset first) and the one to use next.",
       )}
       {toggle(
         "sort",
         "Sort All by that order",
-        "Put the tool to use first at the top of the All tab. Tabs keep their order.",
+        "Put the tool to use now at the top of the All tab. Tabs keep their order.",
         !prefs().hint,
       )}
     </>

@@ -51,7 +51,7 @@ export function pinnedPanelTab(): SourceId {
 
 let openOnce: AnalyticsSection | null = null;
 
-/** The next time Analytics opens, show this view once (the panel's "Use … first" line opens Limits). */
+/** The next time Analytics opens, show this view once (the panel's "Use … now" line opens Limits). */
 export function openAnalyticsOn(section: AnalyticsSection): void {
   openOnce = section;
 }
@@ -320,7 +320,7 @@ export function storeLayout(layout: Layout): void {
 
 // ---- Use first (All tab) ---------------------------------------------------
 
-/** The All tab's "Use … first" line (on), and cards sorted by it (off). */
+/** The All tab's "Use … now" line (on), and cards sorted by it (off). */
 export type UseFirstPrefs = { hint: boolean; sort: boolean };
 
 const USE_FIRST_KEY = "tokai.useFirst.v1";
