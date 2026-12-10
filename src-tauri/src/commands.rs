@@ -162,6 +162,24 @@ pub(crate) async fn get_usage_snapshot(app: AppHandle) -> Result<UsageSnapshot, 
     .map_err(|e| format!("usage collection failed: {e}"))
 }
 
+/// The saved Console Admin key's hint ("…a1b2"), or None. Never the key.
+#[tauri::command]
+pub(crate) fn console_key_hint() -> Option<String> {
+    providers::claude::console_cost::key_hint()
+}
+
+/// Saves Tokai's own Console Admin key and returns its hint.
+#[tauri::command]
+pub(crate) fn save_console_key(key: String) -> Result<String, String> {
+    providers::claude::console_cost::save_key(&key)
+}
+
+/// Deletes Tokai's Console Admin key file.
+#[tauri::command]
+pub(crate) fn remove_console_key() -> Result<(), String> {
+    providers::claude::console_cost::remove_key()
+}
+
 #[tauri::command]
 pub(crate) fn get_alert_settings() -> AlertSettings {
     alerts::load_settings()

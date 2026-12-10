@@ -24,3 +24,32 @@ pub(crate) fn config() -> Option<PathBuf> {
 pub(crate) fn tokai_cache() -> Option<PathBuf> {
     dirs::cache_dir().map(|dir| dir.join("tokai"))
 }
+
+/// Writes `bytes` to `path` so only the user can read it (`0600` on Linux and
+/// macOS; Windows keeps a profile folder's own access rules), through a
+/// temporary file and a rename so a crash never leaves half a file.
+pub(crate) fn write_private(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    let dir = path.parent().ok_or("no folder for Tokai's files")?;
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(&tmp).map_err(|e| e.to_string())?;
+    file.write_all(bytes).map_err(|e| e.to_string())?;
+    drop(file);
+    std::fs::rename(&tmp, path).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    {
+        // An older file keeps its mode through the rename target; set it again.
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}

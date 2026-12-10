@@ -4,6 +4,7 @@
 //! local `~/.claude.json` cache when the network/auth path fails.
 
 mod account;
+pub(crate) mod console_cost;
 mod local;
 mod map;
 mod oauth;
@@ -16,6 +17,15 @@ use crate::providers::{ProviderBundle, ProviderError, UsageProvider};
 /// Collect Claude usage: OAuth first, local cache as redundancy. A machine that
 /// only has a Console API login still gets an API account instead of an error.
 pub(super) fn collect_claude() -> Result<ProviderBundle, ProviderError> {
+    let mut bundle = collect_plan()?;
+    console_cost::apply(
+        &mut bundle,
+        (crate::providers::timefmt::now_unix_ms() / 1000) as i64,
+    );
+    Ok(bundle)
+}
+
+fn collect_plan() -> Result<ProviderBundle, ProviderError> {
     let oauth_err = match ClaudeOauthProvider.collect() {
         Ok(bundle) => return Ok(bundle),
         Err(err) => err,

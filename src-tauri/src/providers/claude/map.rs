@@ -472,12 +472,7 @@ fn api_meter_detail(plan_label: &str, has_api: bool) -> Option<String> {
     if !has_api {
         return None;
     }
-    let included = match plan_label {
-        "Ultra" => Some(200),
-        "Max" => Some(100),
-        _ => None,
-    };
-    Some(match included {
+    Some(match super::console_cost::included_credit(plan_label) {
         Some(usd) => format!("${usd} included this month"),
         None => "Console spend is separate from the plan".into(),
     })

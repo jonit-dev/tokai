@@ -4,7 +4,7 @@
 //! reconstruction). Prefer live reported data; fall back without inventing numbers.
 
 mod agy;
-mod claude;
+pub(crate) mod claude;
 mod codex;
 mod collect;
 mod cursor;

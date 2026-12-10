@@ -4,6 +4,7 @@ import { readability } from "../../lib/backdrop";
 import type { Layout } from "../../lib/layout";
 import { effectiveOpacity } from "../../lib/readability";
 import { type Appearance, MIN_OPACITY, WHOLE_WINDOW_OPACITY } from "../../lib/theme";
+import ConsoleSpendSection from "./ConsoleSpendSection";
 import LayoutSection from "./LayoutSection";
 import NotificationsSection from "./NotificationsSection";
 import ThemePicker from "./ThemePicker";
@@ -173,16 +174,19 @@ export default function SettingsPane(props: {
 
       <NotificationsSection />
 
+      <ConsoleSpendSection />
+
       <section class="card settings-section">
         <h2 class="card__title">Your data</h2>
         <ul class="settings-facts">
           <li>
-            Tokai reads each tool's sign-in read-only. It never changes, refreshes or stores another tool's tokens.
+            Tokai reads each tool's sign-in read-only. It never changes, refreshes or stores another tool's tokens. The
+            only key it keeps is a Console Admin key you paste under Claude Console spend, in a file only you can read.
           </li>
           <li>
             Logs on this computer are read in place. Nothing is uploaded; the only requests are to each tool's own usage
-            service, plus the public reset feed at agentresets.com when its alerts are on, and your ntfy or Telegram
-            channel when you switch one on.
+            service, plus the public reset feed at agentresets.com when its alerts are on, your ntfy or Telegram channel
+            when you switch one on, and Anthropic's Cost Analytics when you save a Console Admin key.
           </li>
           <li>
             Its own cache (the last live Claude reading and the token-history index) is in <code>{cacheFolder()}</code>.

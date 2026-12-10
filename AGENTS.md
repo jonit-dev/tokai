@@ -19,6 +19,7 @@ src-tauri/src/providers/
   collect.rs           # all providers in parallel with a deadline; a read still running is skipped, never started twice
   claude/oauth.rs      # live GET /api/oauth/usage (preferred)
   claude/local.rs      # ~/.claude.json cache (fallback)
+  claude/console_cost.rs # API row: Console spend from /v1/organizations/analytics/cost with Tokai's own Admin key (opt-in, Settings)
   codex/mod.rs         # live GET chatgpt.com/backend-api/wham/usage, session-log fallback
   codex/map.rs         # 5-hour / weekly windows, credits, ChatGPT plan -> account type
   cursor/              # local state.vscdb session + GetCurrentPeriodUsage; Stripe view + credit grants for credits and plan status
@@ -43,6 +44,8 @@ src-tauri/src/providers/
 ```
 
 Checkup (Analytics → Checkup) lives outside `providers/` in `src-tauri/src/checkup/`: `judge.rs` checks Claude Code `settings.json` and Codex `config.toml` against Token Furnace's targets; `repair.rs` is Auto Fix. Auto Fix is the only code that writes another tool's file: only those two settings files, only on an explicit click, always after a `<file>.tokai-backup[.n]` copy. It never touches sign-ins.
+
+The only secret Tokai stores is its own: a Console Admin key the user pastes in Settings → Claude Console spend, kept in an owner-only file (`console-admin-key` in Tokai's config folder, written by `paths::write_private`), sent only to the cost endpoint, never logged or echoed back beyond its last four characters. It is not another tool's sign-in; keep it that way.
 
 `tokai --mcp` (`src-tauri/src/mcp.rs`) serves MCP on stdio instead of opening the panel: one read-only tool, `banked_resets`, that runs the Claude and Codex collectors (`providers::collect_sources`). Keep it read-only; it never redeems a reset.
 

@@ -142,6 +142,12 @@ Today that row shows the **included monthly credit for the plan** when known:
 
 The fill percentage stays empty until spend can be read. Showing `0%` would look like unused credit and would be wrong.
 
+With a Console Admin key saved (see below), the row shows this month's spend instead:
+
+- Max / Ultra → a bar, `$37.20 / $200 this month` (it can pass 100%)
+- Other plans → the amount alone, `$37.20 spent this month`, with no bar
+- A key that cannot read spend → `Console spend unavailable: <reason>` (key rejected, missing scope, not available to the organization), never `0%`
+
 ## API bar: how to collect real Console spend
 
 Live fill uses Anthropic’s Usage & Cost Analytics API (not the Claude Code OAuth usage endpoint):
@@ -182,11 +188,17 @@ Important limits:
 
 1. Create or join a Claude Console organization at [platform.claude.com](https://platform.claude.com/settings/organization).
 2. Create an Admin API key for that organization (or use OAuth with `org:admin`).
-3. Give Tokai that key in a future settings field or env (Tokai does not store Admin keys in the Claude Code credentials file). Planned surface: Analytics → Settings, or a local secret file under the user config dir. Do not put Admin keys in git.
-4. Confirm the key can call `/v1/organizations/analytics/cost` for the current month.
-5. Refresh Tokai. The API row should show spend vs the included Max/Ultra credit (or raw spend when no included credit applies).
+3. Paste the key in Tokai under **Analytics → Settings → Claude Console spend** and click **Save**. An Admin key can manage the whole organization: use one you can revoke.
+4. Tokai refreshes. The API row shows spend vs the included Max/Ultra credit (or the amount alone when no included credit applies). If the key cannot read spend, the row says why.
 
-Until step 3–5 work, the API row stays informational (included credit label, no fake percentage).
+Until then, the API row stays informational (included credit label, no fake percentage).
+
+### Where Tokai keeps the key
+
+- In `console-admin-key` under Tokai's config folder (`~/.config/tokai/` on Linux, `~/Library/Application Support/tokai/` on macOS, `%APPDATA%\tokai\` on Windows), plain text, owner-only (`0600`) on Linux and macOS. Never in the Claude Code credentials file, never logged, never shown back in full (Settings shows its last four characters).
+- Sent only to `GET /v1/organizations/analytics/cost` (headers `x-api-key`, `anthropic-version: 2026-10-21`, `anthropic-beta: analytics-usage-cost-2026-08-24`), for the range from the first of the month (UTC) to now. Code: `src-tauri/src/providers/claude/console_cost.rs`.
+- Read at most every 15 minutes: cost data lands 4 to 24 hours late, so more often adds nothing.
+- **Remove** in Settings deletes the file.
 
 ### What not to use for the API bar
 
