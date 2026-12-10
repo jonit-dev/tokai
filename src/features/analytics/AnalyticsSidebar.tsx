@@ -1,7 +1,7 @@
 import { For } from "solid-js";
 import { PinIcon } from "../../components/icons";
 import { SOURCE_ORDER } from "../../lib/history";
-import { CARD_VIEWS, pinnedFirst, type StartView, startView, storeStartView, togglePin } from "../../lib/layout";
+import { CARD_VIEWS, clickPin, pinnedFirst, type StartView, startView } from "../../lib/layout";
 import { TOOL_NAMES } from "../../lib/sessions";
 import type { AnalyticsSection, SourceId } from "../../lib/types";
 
@@ -54,7 +54,7 @@ export default function AnalyticsSidebar(props: {
                   aria-pressed={pinned() === view}
                   aria-label={pinned() === view ? `Unpin ${label}` : `Pin ${label}`}
                   title={pinned() === view ? "Tokai opens on this view. Click to unpin." : "Open Tokai on this view"}
-                  onClick={() => storeStartView(togglePin(pinned(), view))}
+                  onClick={() => clickPin(view)}
                 >
                   <PinIcon />
                 </button>

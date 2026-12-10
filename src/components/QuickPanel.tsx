@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { pinnedPanelTab } from "../lib/layout";
+import { panelTabSignal } from "../lib/panelTab";
 import type { SourceId, UsageSnapshot } from "../lib/types";
 import { API_SEPARATE, bottomRows, noFiguresNote, resetCaption, staleLabel, unavailableNote } from "../lib/usageRows";
 import { usageTone } from "../lib/usageTone";
@@ -112,7 +112,7 @@ const TABS: { id: SourceId; label: string }[] = [
 ];
 
 export default function QuickPanel(props: QuickPanelProps) {
-  const [source, setSource] = createSignal<SourceId>(pinnedPanelTab());
+  const [source, setSource] = panelTabSignal();
   const [pinned, setPinned] = createSignal(
     (() => {
       try {

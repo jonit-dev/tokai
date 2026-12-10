@@ -307,6 +307,8 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
               refreshMs={props.refreshMs}
               refreshOptions={props.refreshOptions}
               onRefreshInterval={props.onRefreshInterval}
+              layout={layout()}
+              onLayoutChange={changeLayout}
             />
           </Show>
         </main>

@@ -3,10 +3,12 @@
  * `node --import tsx src/lib/layout.check.ts`.
  */
 import {
+  clickPin,
   defaultLayout,
   dropCard,
   type Layout,
   moveCard,
+  nudgeCard,
   pinnedFirst,
   placementOf,
   readLayout,
@@ -29,6 +31,7 @@ const store = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
   getItem: (key: string) => store.get(key) ?? null,
   setItem: (key: string, value: string) => void store.set(key, value),
+  removeItem: (key: string) => void store.delete(key),
 };
 
 // Start view: default, saved, and garbage.
@@ -65,12 +68,42 @@ assert(
     `pinned Models: ${ids("analytics:models")}`,
   );
   assert(same(ids("checkup"), ["usage", "live", "models", "limits"]), `a non-view pin reordered: ${ids("checkup")}`);
-  assert(togglePin("panel:all", "analytics:live") === "analytics:live", "a click did not pin the view");
-  assert(togglePin("analytics:live", "analytics:live") === "panel:all", "a click on the pinned view did not unpin it");
+  const pin = (
+    current: Parameters<typeof togglePin>[0],
+    view: Parameters<typeof togglePin>[1],
+    before = null as Parameters<typeof togglePin>[2],
+  ) => togglePin(current, view, before);
   assert(
-    togglePin("analytics:live", "analytics:models") === "analytics:models",
-    "pinning another view kept the old pin",
+    same(pin("panel:claude", "analytics:live"), { view: "analytics:live", beforePin: "panel:claude" }),
+    "a pin did not remember where Tokai opened",
   );
+  assert(
+    same(pin("analytics:live", "analytics:live", "panel:claude"), { view: "panel:claude", beforePin: null }),
+    "unpinning did not go back where it came from",
+  );
+  assert(
+    same(pin("analytics:live", "analytics:live"), { view: "panel:all", beforePin: null }),
+    "unpinning with nothing remembered should open All",
+  );
+  assert(
+    same(pin("analytics:live", "analytics:models", "panel:claude"), {
+      view: "analytics:models",
+      beforePin: "panel:claude",
+    }),
+    "a second pin forgot the first place",
+  );
+  // Through storage: Claude, pin Live, pin Models, unpin Models: back on Claude.
+  storeStartView("panel:claude");
+  clickPin("analytics:live");
+  clickPin("analytics:models");
+  clickPin("analytics:models");
+  assert(startView() === "panel:claude", `unpin after two pins opened ${startView()}`);
+  // Open on in Settings is a choice of its own: a later unpin does not undo it.
+  clickPin("analytics:live");
+  storeStartView("panel:codex");
+  clickPin("analytics:models");
+  clickPin("analytics:models");
+  assert(startView() === "panel:codex", `unpin after a Settings choice opened ${startView()}`);
   // One pin at a time: pinning another view replaces the first.
   storeStartView("analytics:limits");
   storeStartView("analytics:live");
@@ -89,6 +122,16 @@ assert(
   let layout = moveCard(defaultLayout(), "heatmap", { view: "live", lane: "top", index: 0 });
   assert(same(placementOf(layout, "heatmap"), { view: "live", lane: "top", index: 0 }), "heatmap did not move to Live");
   assert(!layout.usage.left.includes("heatmap"), "heatmap stays in Usage after the move");
+  // Settings → Layout's ↑ and ↓, for the keyboard.
+  {
+    let nudged = dropCard(layout, "share", "tokens", true);
+    nudged = nudgeCard(nudged, "share", -1);
+    assert(same(nudged.usage.left, ["share", "tokens", "top-models"]), `nudge up gave ${nudged.usage.left}`);
+    nudged = nudgeCard(nudged, "share", -1);
+    assert(nudged.usage.left[0] === "share", "nudging the first card up moved it");
+    nudged = nudgeCard(nudged, "tokens", 1);
+    assert(same(nudged.usage.left, ["share", "top-models", "tokens"]), `nudge down gave ${nudged.usage.left}`);
+  }
   // Drag and drop: before or after another card, in the same lane or another one.
   layout = dropCard(layout, "share", "tokens", false);
   assert(same(layout.usage.left, ["share", "tokens", "top-models"]), `drop before gave ${layout.usage.left}`);

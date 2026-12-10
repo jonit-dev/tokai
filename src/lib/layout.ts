@@ -67,14 +67,19 @@ export function pinnedAnalytics(): { tab: AnalyticsTab; section: AnalyticsSectio
   return pinned.window === "analytics" ? pinned : { tab: "analytics", section: "usage" };
 }
 
-export function readStartView(): StartView {
+/** A saved start view, or null when there is none or it is not one. */
+function readView(key: string): StartView | null {
   try {
-    const stored = localStorage.getItem(START_VIEW_KEY);
+    const stored = localStorage.getItem(key);
     if (isStartView(stored)) return stored;
   } catch {
     // ignore quota / private mode
   }
-  return DEFAULT_START_VIEW;
+  return null;
+}
+
+export function readStartView(): StartView {
+  return readView(START_VIEW_KEY) ?? DEFAULT_START_VIEW;
 }
 
 const [storedView, setStoredView] = createSignal<StartView | null>(null);
@@ -84,18 +89,47 @@ export function startView(): StartView {
   return storedView() ?? readStartView();
 }
 
-export function storeStartView(view: StartView): void {
-  setStoredView(view);
+/** Where Tokai opened before a sidebar pin, so unpinning goes back there. */
+const BEFORE_PIN_KEY = "tokai.startView.beforePin";
+
+function save(key: string, value: string | null): void {
   try {
-    localStorage.setItem(START_VIEW_KEY, view);
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
   } catch {
     // ignore quota / private mode
   }
 }
 
-/** What a click on a view's pin saves: that view, or the default when it was the pinned one. */
-export function togglePin(current: StartView, view: StartView): StartView {
-  return current === view ? DEFAULT_START_VIEW : view;
+function writeStartView(view: StartView, beforePin: StartView | null): void {
+  setStoredView(view);
+  save(START_VIEW_KEY, view);
+  save(BEFORE_PIN_KEY, beforePin);
+}
+
+/** Settings → Open on: a choice of its own, so no pin is waiting to be undone. */
+export function storeStartView(view: StartView): void {
+  writeStartView(view, null);
+}
+
+/**
+ * What a click on a view's pin saves. Pinning remembers where Tokai opened
+ * before (a second pin keeps that first place); unpinning goes back to it,
+ * or to the default when nothing was remembered.
+ */
+export function togglePin(
+  current: StartView,
+  view: StartView,
+  beforePin: StartView | null,
+): { view: StartView; beforePin: StartView | null } {
+  if (current === view) return { view: beforePin ?? DEFAULT_START_VIEW, beforePin: null };
+  return { view, beforePin: beforePin ?? current };
+}
+
+/** A click on a view's pin in the Analytics sidebar. */
+export function clickPin(view: StartView): void {
+  const next = togglePin(readStartView(), view, readView(BEFORE_PIN_KEY));
+  writeStartView(next.view, next.beforePin);
 }
 
 /** Views in sidebar order, with the pinned one first. A start view pins at most one. */
@@ -242,6 +276,13 @@ export function moveCard(
   const index = Math.max(0, Math.min(to.index ?? target.length, target.length));
   target.splice(index, 0, card);
   return next;
+}
+
+/** Move a card one place up (-1) or down (+1) in its lane: Settings → Layout, for the keyboard. */
+export function nudgeCard(layout: Layout, card: CardId, step: -1 | 1): Layout {
+  const at = placementOf(layout, card);
+  if (!at) return layout;
+  return moveCard(layout, card, { view: at.view, lane: at.lane, index: at.index + step });
 }
 
 /**
