@@ -12,6 +12,7 @@ import {
   getThemeById,
   storeAppearance,
 } from "./lib/theme";
+import { showTrayRings } from "./lib/trayIcons";
 import { trayStatus } from "./lib/trayStatus";
 import type { AppView, UsageSnapshot } from "./lib/types";
 import {
@@ -164,6 +165,7 @@ export default function App() {
     if (current.pending?.length || !current.providers.length || isBrowserPreview) return;
     const { tooltip, menu, warn } = trayStatus(current);
     void setTrayStatus(tooltip, menu, warn);
+    showTrayRings(current, themeId());
   });
 
   createEffect(() => {

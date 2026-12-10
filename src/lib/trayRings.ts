@@ -1,0 +1,120 @@
+import { weeklyOf } from "./burn.ts";
+import { trayMainLimit } from "./trayStatus.ts";
+import type { ProviderUsage, UsageLimit, UsageSnapshot } from "./types.ts";
+import { isMoney } from "./useFirst.ts";
+
+const DAY = 86_400;
+
+export type Tone = "good" | "warn" | "bad";
+
+/** One tool's tray ring: what to draw, its row in the hover card, and its menu lines. */
+export type TrayRing = {
+  source: ProviderUsage["source"];
+  name: string;
+  /** Used share of the ring's limit, 0–100, rounded so a refresh that changes nothing redraws nothing. */
+  used: number;
+  /** Where the white dent sits: the share the limit may reach by the end of today. Null for windows under a day. */
+  budget: number | null;
+  /** Past today's budget, or a whole-tool limit is spent: the red "!" badge. */
+  alert: boolean;
+  /** Red past the budget or with a spent limit, amber from 80% used, else green. */
+  tone: Tone;
+  /** The tool's row in the hover card, after its name: "over today's budget (Weekly 62% of 43%)". */
+  summary: string;
+  /** Every limit, for the ring's tray menu (Linux trays report no hover). */
+  lines: string[];
+};
+
+/** The hover card (Windows, macOS): a title, then a colored row per tool. */
+export type TrayTip = { title: string; alert: boolean; rows: { tone: Tone; text: string }[] };
+
+const DOT: Record<Tone, string> = { good: "🟢", warn: "🟡", bad: "🔴" };
+
+/**
+ * The share of a limit an even pace may use by the end of the local day:
+ * `(end of today - window start) / window`. A weekly limit on its third day
+ * allows 3/7 = 43%. Null for windows shorter than a day (no daily budget).
+ */
+export function dayBudget(limit: UsageLimit, now: number): number | null {
+  if (!limit.resetsAt || !limit.windowSecs || limit.windowSecs < DAY) return null;
+  const midnight = new Date(now * 1000);
+  midnight.setHours(24, 0, 0, 0);
+  const start = limit.resetsAt - limit.windowSecs;
+  const until = Math.min(midnight.getTime() / 1000, limit.resetsAt);
+  return Math.round(Math.min(Math.max((until - start) / limit.windowSecs, 0), 1) * 100);
+}
+
+/** The limit a daily budget applies to: the weekly limit, else the fullest window of a day or more (Cursor's month). */
+function budgetLimit(provider: ProviderUsage): UsageLimit | null {
+  const weekly = weeklyOf(provider)?.limit;
+  if (weekly) return weekly;
+  const long = provider.limits.filter((l) => !isMoney(l) && l.resetsAt && (l.windowSecs ?? 0) >= DAY);
+  return long.reduce<UsageLimit | null>((top, l) => (!top || l.usedPercent > top.usedPercent ? l : top), null);
+}
+
+const pct = (n: number) => `${Math.round(n)}%`;
+
+const known = (l: UsageLimit) => !!l.resetsIn && l.resetsIn !== "unknown" && l.resetsIn !== "n/a";
+
+/** The card row after the tool's name: "over today's budget (Weekly 62% of 43%)". */
+function summaryOf(ring: UsageLimit, budget: number | null, spent: UsageLimit | undefined): string {
+  if (spent) return `${spent.label} reached${known(spent) ? ` — back in ${spent.resetsIn}` : ""}`;
+  const share = `${ring.label} ${pct(ring.usedPercent)}`;
+  if (budget === null) return share;
+  return `${ring.usedPercent > budget ? "over today's budget" : "on budget"} (${share} of ${budget}%)`;
+}
+
+/** The menu's second line: "Weekly 62% · today's budget 43% · resets in 4d 2h". */
+function headOf(ring: UsageLimit, budget: number | null): string {
+  const parts = [`${ring.label} ${pct(ring.usedPercent)}`];
+  if (budget !== null) parts.push(`today's budget ${budget}%`);
+  if (known(ring)) parts.push(`resets in ${ring.resetsIn}`);
+  return parts.join(" · ");
+}
+
+/** A connected tool's ring, or null when it has no limit to draw. */
+export function trayRing(provider: ProviderUsage, now: number): TrayRing | null {
+  if (provider.status && provider.status !== "connected") return null;
+  const ring = budgetLimit(provider) ?? trayMainLimit(provider);
+  if (!ring) return null;
+  const budget = dayBudget(ring, now);
+  const over = budget !== null && ring.usedPercent > budget;
+  const spent = provider.limits.find((l) => !isMoney(l) && l.usedPercent >= 100 && (!l.resetsAt || l.resetsAt > now));
+  const summary = summaryOf(ring, budget, spent);
+  const tone: Tone = spent || over ? "bad" : ring.usedPercent >= 80 ? "warn" : "good";
+  const others = provider.limits
+    .filter((l) => l !== ring && !isMoney(l))
+    .sort((a, b) => b.usedPercent - a.usedPercent)
+    .map((l) => `${l.label} ${pct(l.usedPercent)}`);
+  return {
+    source: provider.source,
+    name: provider.name,
+    used: Math.round(ring.usedPercent),
+    budget,
+    alert: over || !!spent,
+    tone,
+    summary,
+    lines: [`${DOT[tone]} ${provider.name}: ${summary}`, headOf(ring, budget), ...others],
+  };
+}
+
+/** "Tokai: Codex alert" (or "Tokai: 2 alerts", "Tokai: all on budget") over a row per tool. */
+export function trayTip(rings: TrayRing[]): TrayTip {
+  const alerts = rings.filter((r) => r.alert);
+  const title =
+    alerts.length === 0
+      ? "Tokai: all on budget"
+      : alerts.length === 1
+        ? `Tokai: ${alerts[0].name} alert`
+        : `Tokai: ${alerts.length} alerts`;
+  return {
+    title,
+    alert: alerts.length > 0,
+    rows: rings.map((r) => ({ tone: r.tone, text: `${r.name}: ${r.summary}` })),
+  };
+}
+
+/** Rings for each connected tool the user keeps in the tray, in snapshot order. */
+export function trayRings(snapshot: UsageSnapshot, hidden: readonly string[], now: number): TrayRing[] {
+  return snapshot.providers.flatMap((p) => (hidden.includes(p.source) ? [] : (trayRing(p, now) ?? [])));
+}

@@ -1,0 +1,90 @@
+/* The tray hover card (?view=tip): a rounded, slightly see-through card on a transparent window. */
+html:has(.tray-tip),
+html:has(.tray-tip) body,
+html:has(.tray-tip) #root {
+  margin: 0;
+  background: transparent;
+}
+
+.tray-tip {
+  display: inline-block;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 260px;
+  max-width: 560px;
+  padding: 10px 14px 12px;
+  border: 1px solid var(--tokai-border);
+  border-radius: 10px;
+  background: var(--tokai-panel-bg);
+  color: var(--tokai-fg);
+  font: 12.5px / 1.5 var(--tokai-font, system-ui, sans-serif);
+}
+
+.tray-tip__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--tokai-border-soft);
+  font-weight: 650;
+  font-size: 13.5px;
+}
+
+.tray-tip__badge {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 15px;
+  font-size: 10px;
+  font-weight: 800;
+  color: white;
+  background: var(--tokai-good);
+  clip-path: inset(0 round 4px);
+}
+
+.tray-tip__badge.is-alert {
+  background: var(--tokai-bad);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  padding-top: 3px;
+  box-sizing: border-box;
+}
+
+.tray-tip__rows {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tray-tip__rows li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.tray-tip__dot {
+  flex: none;
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.tray-tip__dot.is-good {
+  background: var(--tokai-good);
+}
+
+.tray-tip__dot.is-warn {
+  background: var(--tokai-warn);
+}
+
+.tray-tip__dot.is-bad {
+  background: var(--tokai-bad);
+}
+
+/* A row longer than the card's widest size ends in "…". */
+.tray-tip__text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

@@ -8,18 +8,22 @@
 //! takes effect without a restart, and the UI thread never waits on D-Bus.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
-    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter,
+    tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Emitter, Wry,
 };
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
 
 use crate::window;
 
+mod rings;
 mod status;
+pub(crate) mod tip;
+pub(crate) use rings::{set_rings, Ring};
 pub(crate) use status::set_status;
 
 const TRAY_ID: &str = "tokai";
@@ -100,7 +104,12 @@ fn watch_host(app: &AppHandle) {
         });
 }
 
-pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
+/// Every "Start at login" check item, one per tray menu, kept in step.
+static LOGIN_ITEMS: Mutex<Vec<CheckMenuItem<Wry>>> = Mutex::new(Vec::new());
+
+/// The actions every tray menu ends with. Their clicks reach the one app-wide
+/// handler `setup` registers (Tauri runs each menu handler for every menu).
+pub(super) fn actions_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let login_on = app.autolaunch().is_enabled().unwrap_or(false);
     let show = MenuItem::with_id(app, "show", "Show Tokai", true, None::<&str>)?;
     let refresh = MenuItem::with_id(app, "refresh", "Refresh now", true, None::<&str>)?;
@@ -120,6 +129,27 @@ pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
             &quit,
         ],
     )?;
+    LOGIN_ITEMS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(login);
+    Ok(menu)
+}
+
+/// Windows and macOS report clicks; Linux trays only open the menu.
+pub(super) fn on_click(tray: &TrayIcon, event: &TrayIconEvent) {
+    if let TrayIconEvent::Click {
+        button: MouseButton::Left,
+        button_state: MouseButtonState::Up,
+        ..
+    } = event
+    {
+        let _ = window::toggle_panel(tray.app_handle());
+    }
+}
+
+pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
+    let menu = actions_menu(app)?;
     #[cfg(target_os = "linux")]
     {
         let status_item =
@@ -137,7 +167,6 @@ pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     let builder = builder.icon_as_template(true);
 
-    let login_item = login;
     let built = builder
         .on_menu_event(move |app, event| match event.id.as_ref() {
             "show" => {
@@ -160,22 +189,19 @@ pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
                 if let Err(err) = result {
                     log!("[tokai] start at login: {err}");
                 }
-                let _ = login_item.set_checked(autolaunch.is_enabled().unwrap_or(false));
+                let on = autolaunch.is_enabled().unwrap_or(false);
+                for item in LOGIN_ITEMS
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .iter()
+                {
+                    let _ = item.set_checked(on);
+                }
             }
             "quit" => app.exit(0),
             _ => {}
         })
-        // Windows and macOS report clicks; Linux trays only open the menu.
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                let _ = window::toggle_panel(tray.app_handle());
-            }
-        })
+        .on_tray_icon_event(|tray, event| on_click(tray, &event))
         .build(app);
 
     match built {

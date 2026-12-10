@@ -44,6 +44,29 @@ pub(crate) fn set_tray_status(app: AppHandle, tooltip: String, menu: String, war
     crate::tray::set_status(&app, &tooltip, &menu, warn);
 }
 
+/// One tray icon per tool, drawn by the panel, and their hover card; an empty
+/// list brings back the Tokai icon. Sync, so it runs on the main thread.
+#[tauri::command]
+pub(crate) fn set_tray_rings(
+    app: AppHandle,
+    rings: Vec<crate::tray::Ring>,
+    card: serde_json::Value,
+) {
+    crate::tray::set_rings(&app, rings, card);
+}
+
+/// The tray hover card to draw, or None.
+#[tauri::command]
+pub(crate) fn tray_tip() -> Option<serde_json::Value> {
+    crate::tray::tip::card()
+}
+
+/// Sizes the tray hover card to its content and shows it beside the icon.
+#[tauri::command]
+pub(crate) fn place_tray_tip(app: AppHandle, width: f64, height: f64) {
+    crate::tray::tip::place(&app, width, height);
+}
+
 #[tauri::command]
 pub(crate) fn hide_panel(app: AppHandle) -> Result<(), String> {
     window::hide_panel(&app).map_err(|e| e.to_string())

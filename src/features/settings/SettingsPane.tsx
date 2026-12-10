@@ -8,6 +8,7 @@ import ConsoleSpendSection from "./ConsoleSpendSection";
 import LayoutSection from "./LayoutSection";
 import NotificationsSection from "./NotificationsSection";
 import ThemePicker from "./ThemePicker";
+import TraySection from "./TraySection";
 
 type RefreshOption = { ms: number; label: string };
 
@@ -171,6 +172,8 @@ export default function SettingsPane(props: {
       </section>
 
       <LayoutSection layout={props.layout} onLayoutChange={props.onLayoutChange} />
+
+      <TraySection />
 
       <NotificationsSection />
 

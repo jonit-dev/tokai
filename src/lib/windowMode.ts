@@ -1,6 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import type { TrayTip } from "./trayRings";
 
 async function call(cmd: string, args?: Record<string, unknown>): Promise<void> {
   try {
@@ -112,6 +113,14 @@ export async function getTrayMode(): Promise<boolean> {
 /** The tray tooltip, the Linux tray menu's status line, and the warning dot. */
 export async function setTrayStatus(tooltip: string, menu: string, warn: boolean): Promise<void> {
   await call("set_tray_status", { tooltip, menu, warn });
+}
+
+/** One tray icon per tool (RGBA pixels and menu lines) and their hover card; no rings brings back the Tokai icon. */
+export async function setTrayRings(
+  rings: { id: string; rgba: number[]; size: number; lines: string[] }[],
+  card: TrayTip,
+): Promise<void> {
+  await call("set_tray_rings", { rings, card });
 }
 
 /** Grow/shrink the panel window to match content: parked bottom-right, or where the user dragged it. */
