@@ -14,6 +14,7 @@ mod backdrop;
 mod checkup;
 mod commands;
 mod mcp;
+mod pace;
 mod providers;
 mod push;
 mod tray;
@@ -140,8 +141,18 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // `tokai --mcp`: serve the MCP tool on stdio instead of opening the panel.
-    if std::env::args().nth(1).as_deref() == Some("--mcp") {
-        return mcp::serve();
+    // `tokai --json [days]`: print the same report once (for scripts and agents).
+    let args: Vec<String> = std::env::args().collect();
+    match args.get(1).map(String::as_str) {
+        Some("--mcp") => return mcp::serve(),
+        Some("--json") => {
+            if let Err(e) = mcp::print_report(args.get(2).map(String::as_str)) {
+                log!("{e}");
+                std::process::exit(2);
+            }
+            return;
+        }
+        _ => {}
     }
     #[cfg(target_os = "linux")]
     linux_display_defaults();

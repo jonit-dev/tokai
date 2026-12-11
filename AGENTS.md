@@ -47,7 +47,7 @@ Checkup (Analytics → Checkup) lives outside `providers/` in `src-tauri/src/che
 
 The only secret Tokai stores is its own: a Console Admin key the user pastes in Settings → Claude Console spend, kept in an owner-only file (`console-admin-key` in Tokai's config folder, written by `paths::write_private`), sent only to the cost endpoint, never logged or echoed back beyond its last four characters. It is not another tool's sign-in; keep it that way.
 
-`tokai --mcp` (`src-tauri/src/mcp.rs`) serves MCP on stdio instead of opening the panel: one read-only tool, `banked_resets`, that runs the Claude and Codex collectors (`providers::collect_sources`). Keep it read-only; it never redeems a reset.
+`tokai --mcp` (`src-tauri/src/mcp.rs`) serves MCP on stdio instead of opening the panel, with two read-only tools: `usage_report` (all collectors, history and live sessions; the weekly pace comes from `pace.rs`, the same estimate as the spike alert and the Live gauge) and `banked_resets` (the Claude and Codex collectors, `providers::collect_sources`). `tokai --json [days]` prints `usage_report` once. Keep both read-only and portless; they never redeem a reset.
 
 Each adapter implements `UsageProvider` and returns a `ProviderBundle` that merges into `UsageSnapshot` (`src/lib/types.ts`). Prefer event-driven collection over polling. Never call an LLM solely to measure usage. For Claude, prefer the OAuth usage endpoint Claude Code itself uses; keep the local cache only as redundancy.
 

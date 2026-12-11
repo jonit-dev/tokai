@@ -155,9 +155,14 @@ To get the same alerts on your phone, switch on **ntfy** (a topic in the free nt
   <img src="docs/screenshots/settings.png" alt="Settings: notifications, each alert with its own switch" width="560">
 </p>
 
-### Ask Tokai from an agent (MCP)
+### Ask Tokai from an agent (MCP or JSON)
 
-`tokai --mcp` serves one read-only [MCP](https://modelcontextprotocol.io) tool, `banked_resets`: the limit resets your Claude Code and Codex sign-ins still hold, and when each one expires. Your agent starts it as a hidden helper; no window opens and no port is opened. It never redeems a reset.
+`tokai --mcp` serves two read-only [MCP](https://modelcontextprotocol.io) tools. Your agent starts it as a hidden helper; no window opens and no port is opened.
+
+- `usage_report` (optional `days`, 1–30, default 7): every set-up tool's limits, banked resets and token totals; the weekly limit's pace (the %/h that lasts to the reset, the last hour's and last 24 h's estimated %/h, and when that pace runs it out); tokens per model; and live sessions with their estimated %/h.
+- `banked_resets`: the limit resets your Claude Code and Codex sign-ins still hold, and when each one expires. It never redeems a reset.
+
+`tokai --json [days]` prints the same `usage_report` once, for scripts and agents without MCP. On Windows, pipe or redirect it (`tokai --json > usage.json`): the app has no console of its own.
 
 ```bash
 claude mcp add --scope user tokai -- tokai --mcp

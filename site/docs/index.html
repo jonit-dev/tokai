@@ -454,11 +454,13 @@
 
         <!-- ================================================================ -->
         <section id="mcp" aria-labelledby="mcp-title">
-          <h2 id="mcp-title">Ask Tokai from an agent (MCP)<a class="anchor" href="#mcp" aria-label="Link to this section">#</a></h2>
+          <h2 id="mcp-title">Ask Tokai from an agent (MCP or JSON)<a class="anchor" href="#mcp" aria-label="Link to this section">#</a></h2>
           <p><a href="https://modelcontextprotocol.io">MCP</a> is how coding agents such as Claude Code and Codex call tools outside themselves. <code>tokai --mcp</code> turns Tokai into one such tool, so an agent can ask it instead of you checking the panel.</p>
 
           <h3>What it offers</h3>
-          <p>One read-only tool, <code>banked_resets</code>: the limit resets your Claude Code and Codex sign-ins still hold, how many, and when each expires. An agent can check whether you have a spare reset before a long job. It cannot use one; that stays your decision.</p>
+          <p>Two read-only tools. <code>usage_report</code> answers “how fast am I burning?”: for every tool you have set up, its limits (used % and reset time), banked resets and token totals over <code>days</code> (1 to 30, 7 by default); the weekly limit’s pace (<code>idealPctPerHour</code> lasts exactly to the reset, <code>lastHourPctPerHour</code> and <code>last24hPctPerHour</code> are estimated from the tokens you used, and <code>runsOutAt</code> is set when the last 24 hours’ pace would spend the limit before it resets); tokens per model; and sessions active in the last 30 minutes, each with its estimated <code>pctPerHour</code> of the weekly limit.</p>
+          <p>Without MCP, <code>tokai --json</code> (or <code>tokai --json 30</code>) prints the same report once. On Windows, redirect it to a file or pipe it, because the app has no console of its own.</p>
+          <p>The second tool, <code>banked_resets</code>: the limit resets your Claude Code and Codex sign-ins still hold, how many, and when each expires. An agent can check whether you have a spare reset before a long job. It cannot use one; that stays your decision.</p>
           <div class="codeblock">
             <button type="button" class="copy" data-copy-block>Copy</button>
 <pre>{
@@ -505,8 +507,8 @@ args = ["--mcp"]</pre>
           <h3>How it works, and what it can touch</h3>
           <ul>
             <li>Your agent starts <code>tokai --mcp</code> as a hidden helper and talks to it over standard input and output. No window opens, no network port is opened, and it works whether or not the panel is running.</li>
-            <li>Each call runs the same Claude Code and Codex reads the panel does: their saved sign-ins (never changed) and each tool's own usage service.</li>
-            <li>It takes no arguments and changes nothing. The only file it writes is Tokai's own usage cache.</li>
+            <li>Each call runs the same reads the panel does: their saved sign-ins (never changed) and each tool's own usage service.</li>
+            <li><code>usage_report</code> also reads the tools' own session logs, the same way Analytics does. Neither tool changes anything. The only files they write are Tokai's own caches.</li>
             <li>Each call sends those usage requests again, and usage services rate-limit, so an agent calling it in a tight loop could briefly delay the panel's own refresh. Ask when it matters, not on every turn.</li>
           </ul>
         </section>
