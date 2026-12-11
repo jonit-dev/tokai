@@ -1,9 +1,10 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createPanelFit } from "../lib/panelFit";
 import { panelTabSignal } from "../lib/panelTab";
 import type { SourceId, UsageSnapshot } from "../lib/types";
 import { API_SEPARATE, bottomRows, noFiguresNote, resetCaption, staleLabel, unavailableNote } from "../lib/usageRows";
 import { usageTone } from "../lib/usageTone";
-import { dragFromBar, fitPanelHeight, setPanelPinned, setPanelShape } from "../lib/windowMode";
+import { dragFromBar, setPanelPinned } from "../lib/windowMode";
 import AppName from "./AppName";
 import { ChartIcon, CloseIcon, ExternalIcon, ModelMark, PinIcon, RefreshIcon, ToolIcon } from "./icons";
 import ProgressBar from "./ProgressBar";
@@ -385,63 +386,8 @@ export default function QuickPanel(props: QuickPanelProps) {
     return { type, option, hasApi };
   }
 
-  let lastFitHeight = 0;
-  let lastShape = "";
-
-  /** Round the window's outside corners to match the panel (Linux; no-op elsewhere). */
-  function syncPanelShape(el: HTMLElement, style: CSSStyleDeclaration) {
-    const box = el.getBoundingClientRect();
-    const rect = {
-      x: Math.round(box.left),
-      y: Math.round(box.top),
-      width: Math.round(box.width),
-      height: Math.round(box.height),
-      radius: parseFloat(style.borderTopLeftRadius) || 0,
-    };
-    const key = JSON.stringify(rect);
-    if (rect.width <= 0 || rect.height <= 0 || key === lastShape) return;
-    lastShape = key;
-    void setPanelShape(rect);
-  }
-
-  function syncPanelHeight() {
-    const el = panelEl;
-    if (!el?.isConnected) return; // a fit queued before Analytics replaced the panel
-    const style = getComputedStyle(el);
-    syncPanelShape(el, style);
-    const marginY = (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
-    // offsetHeight = content + padding + border; margins sit outside and must
-    // be counted or the opaque window clips the rounded bottom edge.
-    const height = Math.ceil(el.offsetHeight + marginY + 10);
-    if (!(height > 0) || height === lastFitHeight) return;
-    lastFitHeight = height;
-    void fitPanelHeight(height);
-  }
-
-  onMount(() => {
-    document.documentElement.classList.add("tokai-panel-mode");
-    void setPanelPinned(pinned());
-    syncPanelHeight();
-    requestAnimationFrame(() => {
-      syncPanelHeight();
-      requestAnimationFrame(syncPanelHeight);
-    });
-
-    let roTimer = 0;
-    const ro = new ResizeObserver(() => {
-      window.clearTimeout(roTimer);
-      roTimer = window.setTimeout(() => syncPanelHeight(), 16);
-    });
-    if (panelEl) ro.observe(panelEl);
-    onCleanup(() => {
-      window.clearTimeout(roTimer);
-      ro.disconnect();
-    });
-  });
-
-  onCleanup(() => {
-    document.documentElement.classList.remove("tokai-panel-mode");
-  });
+  const syncPanelHeight = createPanelFit(() => panelEl);
+  onMount(() => void setPanelPinned(pinned()));
 
   async function togglePinned() {
     const next = !pinned();

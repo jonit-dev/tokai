@@ -255,3 +255,37 @@ pub(crate) fn send_test_notification(app: AppHandle) -> Result<(), String> {
         "Alerts will look like this.",
     )
 }
+
+/// Asks GitHub whether a newer signed version is waiting (async: off the main thread).
+#[tauri::command]
+pub(crate) async fn check_for_update(
+    app: AppHandle,
+) -> Result<Option<crate::update::Available>, String> {
+    crate::update::check(&app).await
+}
+
+/// Downloads and installs the waiting update, then restarts Tokai.
+#[tauri::command]
+pub(crate) async fn install_update(app: AppHandle) -> Result<(), String> {
+    crate::update::install(app).await
+}
+
+/// How this copy was installed, and whether it can update itself.
+#[tauri::command]
+pub(crate) fn update_install_kind() -> crate::update::InstallKind {
+    crate::update::install_kind()
+}
+
+/// Published releases with their notes, for What's new (GitHub, or the cached list offline).
+#[tauri::command]
+pub(crate) async fn get_release_notes() -> Result<Vec<crate::update::ReleaseNote>, String> {
+    tauri::async_runtime::spawn_blocking(crate::update::release_notes)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Opens a page of Tokai's site or repository (release notes) in the browser.
+#[tauri::command]
+pub(crate) fn open_release_page(app: AppHandle, url: String) -> Result<(), String> {
+    crate::update::open_page(&app, &url)
+}

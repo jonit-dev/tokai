@@ -136,7 +136,7 @@ Below the settings, **Active sessions** lists the warnings on sessions running n
 
 Where your desktop has a tray (Windows, the macOS menu bar, KDE, XFCE, Cinnamon, Ubuntu, or GNOME with the AppIndicator extension), Tokai lives there:
 
-- Clicking away or the panel's **X** hides it to the tray. The tray menu has **Show Tokai, Refresh now, Open Analytics, Start at login** and **Quit**.
+- Clicking away or the panel's **X** hides it to the tray. The tray menu has **Show Tokai, Refresh now, Open Analytics, Check for updates** (or **Update to X.Y.Z** once one is found), **Start at login** and **Quit**.
 - The icon's tooltip (Windows, macOS) has a line per tool with its reset time; on Linux the same figures are the first line of the tray menu. A small dot appears when a limit passes 80%.
 - On macOS there is no Dock icon.
 - **A ring per tool** (off until you turn it on in **Settings → Tray and startup**): each tool gets its own tray icon in place of the Tokai icon. The ring is its weekly limit (monthly on Cursor) in the color of its bar in the panel: green under 50%, yellow from 50%, red from 80%. A white notch marks today's even share, a ring ahead of an even pace turns yellow early, and a red **!** shows only while the tool cannot be used. On Windows and macOS, hover a ring for a card with every limit; on Linux the same lines head the ring's menu.
@@ -164,6 +164,12 @@ claude mcp add --scope user tokai -- tokai --mcp
 ```
 
 For Codex, add `[mcp_servers.tokai]` with `command = "tokai"` and `args = ["--mcp"]` to `~/.codex/config.toml`. Use the full path to the app if `tokai` is not on your PATH; the [guide](https://rsaz.github.io/tokai/docs/#mcp) lists it for each system.
+
+### Updates and What's new
+
+When a new version is out, the version beside the **tokai** name turns into an **Update to X.Y.Z** button. One click downloads it, checks its signature against Tokai's key and restarts on the new version: the AppImage is replaced in place, a `.deb` or `.rpm` asks for your password, Windows runs the installer on its own, macOS swaps the app. The tray menu has the same item. Tokai checks GitHub shortly after launch and every 6 hours; turn that off, or check by hand, in **Settings → Updates**.
+
+The first launch after an update opens on **What's new**: the version rolls up to the new one, then a card per feature, the fixes, and the people to thank. Skipped a few releases? It covers every one since the version you had. Click the version beside the name to see it again. Every release's notes are also on the [What's new page](https://rsaz.github.io/tokai/whats-new/).
 
 ### Looks
 
@@ -196,7 +202,7 @@ Tokai is built to be safe to leave running:
 - **Read-only sign-ins.** It reads the sign-in each tool already saved and never refreshes, rewrites or deletes it, so it can never sign a tool out.
 - **Changes settings only when you ask.** Auto Fix is the one feature that writes another tool's file: Claude Code's `settings.json` and Codex's `config.toml`, only after you click **Back up and apply**, and only after copying each file to `<file>.tokai-backup`.
 - **Local.** Token history is read from files on your computer. Nothing is uploaded, and there is no Tokai server, account or analytics.
-- **Only the tools' own services.** The only network requests go to each tool's own usage service, the same one the tool uses to show you its limits. Two exceptions are opt-in. With the *Reset announced* or *Announced reset soon* alerts on, Tokai reads the public feed at [agentresets.com](https://agentresets.com/api/v1/resets.json) every 5 minutes; that request carries no sign-in and nothing about you. If you switch on ntfy or Telegram, alert texts also go to the server you chose. If you paste a Claude Console Admin key (Settings → Claude Console spend), Tokai reads this month's Console spend from Anthropic's Cost Analytics with it.
+- **Only the tools' own services.** The only network requests go to each tool's own usage service, the same one the tool uses to show you its limits. Two exceptions are opt-in. With the *Reset announced* or *Announced reset soon* alerts on, Tokai reads the public feed at [agentresets.com](https://agentresets.com/api/v1/resets.json) every 5 minutes; that request carries no sign-in and nothing about you. If you switch on ntfy or Telegram, alert texts also go to the server you chose. If you paste a Claude Console Admin key (Settings → Claude Console spend), Tokai reads this month's Console spend from Anthropic's Cost Analytics with it. For its own updates, Tokai reads the public `latest.json` on its GitHub releases (at launch and every 6 hours, unless you turn that off in **Settings → Updates**) and the release notes from GitHub's public API when What's new or the update card shows them; neither request carries anything about you.
 - **Its own files** are settings, the last figures and a history index, in Tokai's cache and config folders. A Console Admin key you paste is kept in its own file there, readable only by you (`console-admin-key`); **Remove** in Settings deletes it. Deleting them is safe; Tokai rebuilds them.
 
 Where each sign-in and log is read on Linux, macOS and Windows: [docs/platforms.md](docs/platforms.md).
@@ -265,6 +271,7 @@ On Linux the app runs through XWayland by default (`GDK_BACKEND=x11,wayland`, un
 - `?view=analytics`, with `&section=live|models|limits` or `&tab=checkup|sources|settings`
 - `?mock=core|codex|error|none|usefirst|sidepool` for other setups (`core` is Claude Code, Codex and Cursor; `usefirst` leaves room on Codex and Antigravity so the **Use … now** line shows; `sidepool` spends Grok Bot weekly and Gemini weekly, as in issues #32 and #34)
 - `?firstRun` replays a first launch, tool by tool
+- `?update=1` finds a sample update (click the pill beside the version; **Update now** plays a pretend install), `?whatsnew=1` opens What's new as after an update, `?whatsnew=all` as after skipping releases
 
 ## Tests
 
@@ -289,9 +296,12 @@ git push origin v1.2.3
 
 The [Release workflow](.github/workflows/release.yml) writes the version into `package.json`, `Cargo.toml` and `tauri.conf.json`, builds macOS (universal), Linux and Windows into a draft release, and publishes it once every platform has succeeded. A tag with a hyphen (`v1.3.0-rc.1`) becomes a pre-release. Run the workflow by hand (Actions → Release → Run workflow) to build every platform without publishing.
 
+Every installer is signed with the updater key (repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; the public key is in `tauri.conf.json`), and the release carries `latest.json`. Running copies are offered a release as soon as it is published, so write its **What's new in X.Y.Z** right away: the app's What's new and the site's [What's new page](https://rsaz.github.io/tokai/whats-new/) read it from the release.
+
 ## Docs
 
 - [The guide](https://rsaz.github.io/tokai/docs/) (source in [`site/docs/`](site/docs/)): how to use every screen and how Tokai works
+- [What's new](https://rsaz.github.io/tokai/whats-new/): every release's notes, built from GitHub by `scripts/release-page.mjs`
 - [docs/claude-accounts.md](docs/claude-accounts.md): Claude account types, plans, Extra Credits and API
 - [docs/codex-accounts.md](docs/codex-accounts.md): Codex plans, windows, credits and limit resets
 - [docs/platforms.md](docs/platforms.md): where every sign-in and log is read, per OS

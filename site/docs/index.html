@@ -31,6 +31,7 @@
         <nav class="nav__links" aria-label="Primary">
           <a href="../#install">Install</a>
           <a href="./" aria-current="page">Guide</a>
+          <a href="../whats-new/">What's new</a>
           <a href="https://github.com/rsaz/tokai">GitHub</a>
           <a class="sponsor" href="https://github.com/sponsors/rsaz">
             <svg class="heart" width="14" height="14" aria-hidden="true"><use href="#heart"/></svg>
@@ -65,6 +66,7 @@
           </li>
           <li><a href="#sources">Sources</a></li>
           <li><a href="#settings">Settings and alerts</a></li>
+          <li><a href="#updates">Updates and What's new</a></li>
           <li><a href="#mcp">Ask from an agent (MCP)</a></li>
           <li><a href="#how">How Tokai works</a></li>
           <li><a href="#troubleshooting">Troubleshooting</a></li>
@@ -453,6 +455,18 @@
         </section>
 
         <!-- ================================================================ -->
+        <section id="updates" aria-labelledby="updates-title">
+          <h2 id="updates-title">Updates and What's new<a class="anchor" href="#updates" aria-label="Link to this section">#</a></h2>
+          <p>Tokai updates itself from its GitHub releases. Nothing installs until you click.</p>
+          <ul>
+            <li><strong>Finding one:</strong> shortly after launch and every 6 hours, Tokai reads one small public file from GitHub. When a newer version is there, the version beside the <strong>tokai</strong> name becomes an <strong>Update to X.Y.Z</strong> button, and the tray menu's <strong>Check for updates</strong> becomes <strong>Update to X.Y.Z</strong>.</li>
+            <li><strong>Installing:</strong> the button opens a card with what the new version brings. <strong>Update now</strong> downloads it (the ring fills as it goes), checks it against Tokai's signing key, installs it and restarts. A download that does not match the key is refused. The AppImage is replaced in place; a <code>.deb</code> or <code>.rpm</code> asks for your password; Windows runs the installer by itself; macOS swaps the app. A copy built from source cannot update itself and offers the download instead.</li>
+            <li><strong>Settings → Updates:</strong> <strong>Check now</strong>, and <strong>Check for updates automatically</strong> (on by default).</li>
+            <li><strong>What's new:</strong> the first launch after an update opens on a short tour: the version rolls up to the new one, then a card per feature (arrow keys or swipes move between them), the fixes and docs, and the people who helped. Skipped some releases? It covers each one since the version you had. Click the version beside the name, or <strong>Settings → Updates → What's new</strong>, to see it again. Every release is also on the <a href="../whats-new/">What's new page</a>.</li>
+          </ul>
+        </section>
+
+        <!-- ================================================================ -->
         <section id="mcp" aria-labelledby="mcp-title">
           <h2 id="mcp-title">Ask Tokai from an agent (MCP)<a class="anchor" href="#mcp" aria-label="Link to this section">#</a></h2>
           <p><a href="https://modelcontextprotocol.io">MCP</a> is how coding agents such as Claude Code and Codex call tools outside themselves. <code>tokai --mcp</code> turns Tokai into one such tool, so an agent can ask it instead of you checking the panel.</p>
@@ -540,7 +554,7 @@ args = ["--mcp"]</pre>
 
           <h3>What Tokai sends and stores</h3>
           <ul>
-            <li><strong>Network:</strong> only each tool's own usage service. Opt-in extras: the public agentresets.com feed when its alerts are on (no sign-in, nothing about you), and ntfy or Telegram when you switch them on.</li>
+            <li><strong>Network:</strong> only each tool's own usage service. Opt-in extras: the public agentresets.com feed when its alerts are on (no sign-in, nothing about you), and ntfy or Telegram when you switch them on. For its own updates, GitHub: the public <code>latest.json</code> of its releases (unless you turn automatic checks off) and the release notes (<a href="#updates">Updates</a>); neither request carries anything about you.</li>
             <li><strong>Sign-ins:</strong> read, never refreshed, rewritten or deleted, so Tokai can never sign a tool out. When one has expired, Tokai shows the last figures with their age and asks you to open the tool.</li>
             <li><strong>Other tools' files:</strong> only <a href="#autofix">Auto Fix</a> writes any, after a backup, when you click.</li>
             <li><strong>Its own files:</strong> settings in your config folder, and a cache (the last figures and the history index) in <code>~/.cache/tokai</code>, <code>~/Library/Caches/tokai</code> or <code>%LOCALAPPDATA%\tokai</code>. Deleting the cache is safe; Tokai rebuilds it.</li>
@@ -582,6 +596,7 @@ args = ["--mcp"]</pre>
         <a class="wordmark wordmark--small" href="../" aria-label="Tokai home">tokai</a>
         <ul class="footer__links">
           <li><a href="./">Guide</a></li>
+          <li><a href="../whats-new/">What's new</a></li>
           <li><a href="https://github.com/rsaz/tokai">Source</a></li>
           <li><a href="https://github.com/rsaz/tokai/releases">Releases</a></li>
           <li><a href="https://github.com/rsaz/tokai/blob/main/CONTRIBUTING.md">Contribute</a></li>

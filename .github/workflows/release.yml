@@ -12,6 +12,13 @@ name: Release
 #
 # Run it by hand (Actions > Release > Run workflow) to build every platform as
 # workflow artifacts without publishing anything.
+#
+# Updates: every installer is signed with Tokai's updater key (the secrets
+# TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD; the public
+# half is in tauri.conf.json), and latest.json goes on the release beside them.
+# Running copies read releases/latest/download/latest.json, so a release is
+# offered to them the moment it is undrafted. Without the key the build fails:
+# an unsigned update would be refused by every copy anyway.
 
 on:
   push:
@@ -82,6 +89,8 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Tokai ${{ github.ref_name }}
@@ -96,12 +105,17 @@ jobs:
             The macOS and Windows builds are not code-signed yet. See the README for what that means.
           releaseDraft: true
           prerelease: ${{ contains(github.ref_name, '-') }}
+          # The signed installers' manifest, read by every running copy (src-tauri/src/update/).
+          includeUpdaterJson: true
           args: ${{ matrix.args }}
 
       - name: Build only (manual run)
         if: "!startsWith(github.ref, 'refs/tags/v')"
         id: dry
         uses: tauri-apps/tauri-action@v0
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           args: ${{ matrix.args }}
 

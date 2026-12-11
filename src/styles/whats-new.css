@@ -1,0 +1,469 @@
+/* What's new and the update card: views that take the panel's place
+   (src/features/whatsnew, src/features/updates), and their moving parts.
+   Resting styles are each animation's last frame: with reduced motion
+   (tokens.css) everything shows at once, finished. */
+
+/* ---- Frames ---- */
+
+.panel.takeover {
+  height: 612px;
+  padding: 0;
+  isolation: isolate;
+}
+
+/* In Analytics the same views open as a dialog. */
+.takeover-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--tokai-canvas) 72%, transparent);
+  animation: fx-fade 220ms ease both;
+}
+
+.takeover-modal .takeover {
+  width: 384px;
+  box-shadow: var(--tokai-shadow);
+  animation: fx-pop 460ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+
+/* ---- Aurora: slow clouds in the tools' colors ---- */
+
+.fx-aurora {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.fx-aurora__blob {
+  position: absolute;
+  width: 330px;
+  height: 330px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c) 50%, transparent) 0%, transparent 62%);
+  opacity: 0.5;
+  animation: fx-drift 19s ease-in-out infinite alternate;
+}
+
+.fx-aurora__blob--0 {
+  top: -150px;
+  left: -130px;
+}
+
+.fx-aurora__blob--1 {
+  top: -110px;
+  right: -170px;
+  animation-duration: 23s;
+  animation-delay: -7s;
+}
+
+.fx-aurora__blob--2 {
+  bottom: -180px;
+  left: -100px;
+  animation-duration: 27s;
+  animation-delay: -3s;
+}
+
+.fx-aurora__blob--3 {
+  right: -150px;
+  bottom: -160px;
+  animation-duration: 21s;
+  animation-delay: -12s;
+}
+
+/* ---- Burst: tokens flying out, once ---- */
+
+.fx-burst {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.fx-burst__p {
+  position: absolute;
+  top: calc(var(--s) / -2);
+  left: calc(var(--s) / -2);
+  width: var(--s);
+  height: var(--s);
+  background: var(--c);
+  box-shadow: 0 0 8px var(--c);
+  opacity: 0;
+  animation: fx-burst 1150ms cubic-bezier(0.12, 0.75, 0.25, 1) var(--d) both;
+}
+
+/* ---- Odometer ---- */
+
+.fx-odo {
+  display: inline-flex;
+  align-items: flex-end;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.fx-odo__col {
+  display: inline-block;
+  height: 1em;
+  overflow: hidden;
+}
+
+.fx-odo__strip {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(var(--n) * -1em));
+  animation: fx-roll var(--dur) cubic-bezier(0.16, 0.84, 0.24, 1) var(--delay) both;
+}
+
+.fx-odo__strip > span {
+  display: block;
+  height: 1em;
+}
+
+.fx-odo__dot {
+  width: 0.28em;
+  text-align: center;
+}
+
+/* ---- Sigil: a feature's own rings ---- */
+
+.fx-sigil {
+  overflow: visible;
+}
+
+.fx-sigil__spin {
+  transform-box: view-box;
+  transform-origin: 80px 80px;
+  animation: fx-spin var(--dur) linear infinite;
+}
+
+.fx-sigil__track {
+  fill: none;
+  stroke: var(--tokai-fg);
+  stroke-opacity: 0.07;
+  stroke-width: 1;
+}
+
+.fx-sigil__arc {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: var(--len) 100;
+  animation: fx-arc 1200ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--delay) both;
+}
+
+.fx-sigil__arc.is-dotted {
+  stroke-dasharray: 0.01 3.4;
+  animation-name: fx-fade;
+}
+
+.fx-sigil__core {
+  transform-box: view-box;
+  transform-origin: 80px 80px;
+  animation: fx-pulse 3.4s ease-in-out infinite;
+}
+
+.fx-sigil__moon {
+  animation: fx-fade 600ms ease 900ms both;
+}
+
+.fx-sigil__label {
+  fill: var(--tokai-fg);
+  font: 700 15px var(--tokai-mono);
+  letter-spacing: 0.04em;
+}
+
+/* ---- What's new: frame and intro ---- */
+
+.wn {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 12px 16px 16px;
+}
+
+.wn > :not(.fx-aurora) {
+  position: relative;
+  z-index: 1;
+}
+
+.wn-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 30px;
+  cursor: grab;
+}
+
+.wn-top__brand {
+  flex: 1;
+  color: var(--tokai-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.wn-wordmark {
+  color: var(--tokai-fg);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.wn-close {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--tokai-muted);
+  cursor: pointer;
+}
+
+.wn-close:hover {
+  border-color: var(--tokai-border-soft);
+  background: color-mix(in srgb, var(--tokai-fg) 7%, transparent);
+  color: var(--tokai-fg);
+}
+
+.wn-intro {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-bottom: 18px;
+  text-align: center;
+}
+
+/* Waits for the window to show (a login start keeps it in the tray). */
+.wn:not(.is-live) .wn-intro {
+  visibility: hidden;
+}
+
+.wn-intro__orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 220px;
+  height: 220px;
+  margin-bottom: 16px;
+}
+
+.wn-intro__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: fx-spin 40s linear 1.4s infinite;
+}
+
+.wn-intro__track,
+.wn-intro__glow,
+.wn-intro__arc {
+  fill: none;
+}
+
+.wn-intro__track {
+  stroke: var(--tokai-fg);
+  stroke-opacity: 0.08;
+  stroke-width: 9;
+}
+
+.wn-intro__arc,
+.wn-intro__glow {
+  stroke: url(#wn-ring);
+  stroke-linecap: round;
+  stroke-dasharray: 100 100;
+  animation: wn-draw 1250ms cubic-bezier(0.65, 0, 0.25, 1) 150ms both;
+}
+
+.wn-intro__arc {
+  stroke-width: 9;
+}
+
+.wn-intro__glow {
+  stroke-width: 24;
+  stroke-opacity: 0.16;
+}
+
+.wn-intro__center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.wn-intro__kicker {
+  color: var(--tokai-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  animation: fx-rise 600ms ease 200ms both;
+}
+
+.wn-intro__center .fx-odo {
+  min-height: 1em;
+  color: var(--tokai-fg);
+  font-size: 46px;
+  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--tokai-accent) 45%, transparent));
+}
+
+.wn-intro__title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  animation: fx-rise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) 1250ms both;
+}
+
+.wn-intro__sub {
+  min-height: 1.45em;
+  margin: 0;
+  color: var(--tokai-muted);
+  font-size: 12.5px;
+  animation: fx-rise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) 1400ms both;
+}
+
+.wn-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 11px 20px 11px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    120deg,
+    var(--series-cursor),
+    var(--series-agy),
+    var(--series-claude),
+    var(--series-cursor)
+  );
+  background-size: 300% 100%;
+  box-shadow: 0 10px 28px -10px color-mix(in srgb, var(--series-agy) 80%, transparent);
+  color: var(--tokai-bg);
+  font-weight: 750;
+  cursor: pointer;
+  animation:
+    fx-rise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) 1600ms both,
+    fx-sheen 6s linear 2.3s infinite;
+  transition: transform 160ms ease;
+}
+
+.wn-cta:hover {
+  transform: translateY(-1px) scale(1.02);
+}
+
+.wn-cta:disabled {
+  cursor: progress;
+  opacity: 0.75;
+}
+
+/* ---- Keyframes (shared with the update card) ---- */
+
+@keyframes fx-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes fx-pop {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.94);
+  }
+}
+
+@keyframes fx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fx-pulse {
+  50% {
+    opacity: 0.7;
+    transform: scale(1.25);
+  }
+}
+
+@keyframes fx-drift {
+  50% {
+    transform: translate(40px, 30px) scale(1.15);
+  }
+  100% {
+    transform: translate(-20px, 50px) scale(0.95);
+  }
+}
+
+@keyframes fx-burst {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), var(--y)) scale(0.2) rotate(180deg);
+  }
+}
+
+@keyframes fx-roll {
+  from {
+    transform: translateY(0);
+  }
+}
+
+@keyframes fx-arc {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+@keyframes fx-sheen {
+  to {
+    background-position: 300% 0;
+  }
+}
+
+@keyframes wn-draw {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+@keyframes wn-fix-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
+@keyframes wn-tick {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
