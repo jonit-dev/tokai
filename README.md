@@ -281,7 +281,7 @@ cargo test                       # offline: never touches your accounts
 TOKAI_LIVE_TESTS=1 cargo test    # also reads this machine's sign-ins and calls the providers
 ```
 
-Plus `npm run check` for everything else: typecheck, Biome, Knip (dead code), jscpd (copy-paste), the architecture guard, the frontend unit checks and the build. CI runs it in its `quality` job, and formatting, `clippy -D warnings` and the tests on Linux, macOS and Windows.
+Plus `npm run check` for everything else: typecheck, Biome, Knip (dead code), jscpd (copy-paste), the architecture guard, the frontend unit checks and the build. CI runs it in its `quality` job, and formatting, `clippy -D warnings` and the tests on Linux, macOS and Windows. The platform jobs skip their steps (and say why) when a change touches only docs, the site or Markdown, and when a merge to `main` already passed as that same merge on its pull request (`scripts/ci-plan.mjs`). Any doubt builds.
 
 **Never paste real output into an issue, a pull request or a test fixture:** live runs and logs can contain account names, plan details, session titles and file paths. Use the sample data, or redact.
 
