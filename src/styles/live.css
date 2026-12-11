@@ -229,6 +229,14 @@
   color: var(--tokai-muted);
 }
 
+/* Limits not drawn on this calendar (a monthly plan on All sources): named, with their percent. */
+.quota__off {
+  margin: 6px 0 0;
+  color: var(--tokai-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 .quota__keys {
   display: flex;
   flex-wrap: wrap;

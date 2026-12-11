@@ -82,6 +82,17 @@ export const overlaps = (lines: DrawnLine[]) => groups(lines, sameLine);
 /** For each line, the lines on the same window: their even-pace lines are one, striped the same way. */
 export const windowMates = (lines: DrawnLine[]) => groups(lines, sameWindow);
 
+/** Limits left off the weekly chart, by tool: "Cursor: Cursor models 3%, Other models 100%". */
+export function offChartText(limits: Weekly[]): string {
+  const tools = [...new Set(limits.map((w) => w.name))];
+  return tools
+    .map((name) => {
+      const own = limits.filter((w) => w.name === name);
+      return `${name}: ${own.map((w) => `${w.limit.label} ${w.limit.usedPercent}%`).join(", ")}`;
+    })
+    .join(" · ");
+}
+
 /** "Codex", or "Cursor · Grok Bot weekly" when a tool's limits are drawn one by one. */
 export const limitName = (w: Weekly) => (w.meterOnly ? `${w.name} · ${w.limit.label}` : w.name);
 export const limitKey = (w: Weekly) => `${w.source}:${w.limit.label}`;

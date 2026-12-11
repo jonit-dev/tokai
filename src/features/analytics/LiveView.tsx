@@ -1,10 +1,10 @@
 import { createMemo, For, Show } from "solid-js";
-import { liveLimits, projectAverage, projectWeekly, type Weekly, weeklyCurve } from "../../lib/burn";
+import { liveView, projectAverage, projectWeekly, type Weekly, weeklyCurve } from "../../lib/burn";
 import type { HourBucket, ProviderUsage, SourceId, UsageHistory } from "../../lib/types";
 import ActiveAgents from "./ActiveAgents";
 import AgentPeaks from "./AgentPeaks";
 import BurnGauge from "./BurnGauge";
-import { limitColor, limitName, overlaps, when, windowMates } from "./liveShared";
+import { limitColor, limitName, offChartText, overlaps, when, windowMates } from "./liveShared";
 import "../../styles/live.css";
 
 /** Most day lines the quota chart draws (a monthly plan spans a month). */
@@ -24,20 +24,18 @@ type LiveCardProps = {
 
 /** One card of the live picture of the plan: burn-rate gauge, weekly quota chart, active agents or agent peaks. */
 export default function LiveCard(props: LiveCardProps) {
-  // All sources keeps the weekly calendar: Cursor's month-long windows would squeeze every
-  // weekly line into a quarter of the chart. They show with Cursor picked in the sidebar.
-  const weeklies = createMemo(() =>
-    props.providers.flatMap(liveLimits).filter((w) => props.source !== "all" || !w.meterOnly),
-  );
+  // All sources draws one weekly calendar; a monthly limit is named under it and stays in the burn picker.
+  const view = createMemo(() => liveView(props.providers, props.source === "all"));
+  const every = createMemo(() => liveView(props.providers, false).chart);
   const nowSecs = () => props.now / 1000;
   const buckets = () => props.history?.buckets ?? [];
   return (
     <section class="card">
       <Show when={props.card === "burn"}>
-        <BurnGauge weeklies={weeklies()} buckets={buckets()} now={nowSecs()} />
+        <BurnGauge weeklies={every()} buckets={buckets()} now={nowSecs()} />
       </Show>
       <Show when={props.card === "weekly-quota"}>
-        <WeeklyQuota weeklies={weeklies()} buckets={buckets()} now={nowSecs()} />
+        <WeeklyQuota weeklies={view().chart} offChart={view().offChart} buckets={buckets()} now={nowSecs()} />
       </Show>
       <Show when={props.card === "active-agents"}>
         <ActiveAgents source={props.source} now={props.now} />
@@ -154,7 +152,7 @@ function LegendRow(props: { line: Line; color: string; sharedWith: string[] }) {
   );
 }
 
-function WeeklyQuota(props: { weeklies: Weekly[]; buckets: HourBucket[]; now: number }) {
+function WeeklyQuota(props: { weeklies: Weekly[]; offChart: Weekly[]; buckets: HourBucket[]; now: number }) {
   const lines = createMemo<Line[]>(() =>
     props.weeklies.map((weekly) => {
       // Meter-only limits (Cursor's pools) share one token record: no curve, the meter's average.
@@ -261,6 +259,9 @@ function WeeklyQuota(props: { weeklies: Weekly[]; buckets: HourBucket[]; now: nu
             )}
           </For>
         </ul>
+        <Show when={props.offChart.length}>
+          <p class="quota__off">Longer windows are drawn on the tool's own view · {offChartText(props.offChart)}</p>
+        </Show>
         <p class="quota__keys" aria-hidden="true">
           <span>
             <i class="quota__key quota__key--even" /> even pace

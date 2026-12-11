@@ -6,6 +6,7 @@ import {
   burnAverage,
   burnNow,
   liveLimits,
+  liveView,
   projectAverage,
   projectLimit,
   projectWeekly,
@@ -83,6 +84,24 @@ const monthly = {
   windowSecs: 30 * DAY,
 };
 check(weeklyOf({ ...provider, limits: [monthly, groups[0]] }) === null, "a monthly plan has no weekly fallback");
+
+// All sources is one weekly calendar: a monthly plan's weekly pool is drawn, its monthly pools are named beside it.
+{
+  const grok = { ...groups[0], label: "Grok Bot weekly" };
+  const cursor = { ...provider, name: "Cursor", source: "cursor" as const, limits: [monthly, grok] };
+  const labels = (list: { limit: UsageLimit }[]) => list.map((w) => w.limit.label).join();
+  const all = liveView([provider, cursor], true);
+  check(
+    labels(all.chart) === "Weekly · all models,Grok Bot weekly",
+    `all sources draws the weekly ones, got ${labels(all.chart)}`,
+  );
+  check(labels(all.offChart) === "Cursor models", `the monthly pool is off the chart, got ${labels(all.offChart)}`);
+  const one = liveView([cursor], false);
+  check(labels(one.chart) === "Cursor models,Grok Bot weekly" && !one.offChart.length, "one tool draws every limit");
+  // Only monthly limits: nothing weekly to squeeze, so they are drawn.
+  const onlyMonthly = liveView([{ ...cursor, limits: [monthly] }], true);
+  check(labels(onlyMonthly.chart) === "Cursor models" && !onlyMonthly.offChart.length, "monthly alone is drawn");
+}
 
 // Live draws a weekly provider's one weekly limit, unchanged.
 check(liveLimits(provider).length === 1 && liveLimits(provider)[0].limit === weeklyLimit, "weekly provider: one limit");
