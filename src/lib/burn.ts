@@ -95,6 +95,21 @@ export function liveLimits(provider: ProviderUsage): Weekly[] {
     }));
 }
 
+/**
+ * What Live shows for the sidebar's pick. One tool: every limit it draws. All sources: the quota
+ * chart is one weekly calendar, so a limit with a longer window (Cursor's monthly pools) is
+ * `offChart`: named under the chart with its percent and offered in the burn picker, but not
+ * drawn, where it would squeeze every weekly line into a quarter of the chart. A weekly pool of
+ * such a plan (Grok Bot weekly) fits the calendar and is drawn. With nothing weekly to protect,
+ * everything is drawn.
+ */
+export function liveView(providers: ProviderUsage[], all: boolean): { chart: Weekly[]; offChart: Weekly[] } {
+  const limits = providers.flatMap(liveLimits);
+  const fits = (w: Weekly) => w.end - w.start <= WEEK_MAX;
+  const chart = all ? limits.filter(fits) : limits;
+  return chart.length ? { chart, offChart: limits.filter((w) => !chart.includes(w)) } : { chart: limits, offChart: [] };
+}
+
 function fresh(b: HourBucket): number {
   return b.input + b.output + b.cacheWrite;
 }

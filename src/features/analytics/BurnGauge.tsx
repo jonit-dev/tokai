@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
 import { burnAverage, burnNow, spanText, type Weekly } from "../../lib/burn";
 import { compact } from "../../lib/history";
 import type { HourBucket } from "../../lib/types";
@@ -22,6 +22,9 @@ function arc(from: number, to: number, r = G.r): string {
 
 export default function BurnGauge(props: { weeklies: Weekly[]; buckets: HourBucket[]; now: number }) {
   const [picked, setPicked] = createSignal<string | null>(null);
+  // A pick lasts while the same limits are offered: another tool or All sources starts at its first limit.
+  const offered = createMemo(() => props.weeklies.map(limitKey).join("|"));
+  createEffect(on(offered, () => setPicked(null), { defer: true }));
   const weekly = createMemo(() => props.weeklies.find((w) => limitKey(w) === picked()) ?? props.weeklies[0] ?? null);
   const burn = createMemo(() => {
     const w = weekly();

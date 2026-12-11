@@ -3,7 +3,7 @@
  * Run: `node --import tsx src/features/analytics/liveShared.check.ts`.
  */
 import type { Weekly } from "../../lib/burn.ts";
-import { type DrawnLine, limitColor, overlaps, windowMates } from "./liveShared.ts";
+import { type DrawnLine, limitColor, offChartText, overlaps, windowMates } from "./liveShared.ts";
 
 function check(ok: boolean, what: string) {
   if (!ok) throw new Error(`liveShared check failed: ${what}`);
@@ -86,6 +86,16 @@ const line = (w: Weekly, endPct: number, curve: unknown[] | null = null): DrawnL
     overlaps(three).every((g) => g.join() === "0,1,2"),
     "three limits at 0% are one group",
   );
+}
+
+// Limits left off the weekly chart are named by tool, each with its percent.
+{
+  const off = [weekly("cursor", "Cursor models", 3), weekly("cursor", "Other models", 100)].map((w) => ({
+    ...w,
+    name: "Cursor",
+  }));
+  const text = offChartText(off);
+  check(text === "Cursor: Cursor models 3%, Other models 100%", `off-chart limits by tool, got ${text}`);
 }
 
 console.log("liveShared checks passed");
