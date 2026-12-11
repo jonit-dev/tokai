@@ -11,7 +11,13 @@ name: Release
 # and a Contributors line added to its notes.
 #
 # Run it by hand (Actions > Release > Run workflow) to build every platform as
-# workflow artifacts without publishing anything.
+# workflow artifacts without publishing anything. It also runs that way every
+# Monday on main: that proves main still packages on every platform before a
+# tag needs it, and saves the dependency cache a tag can read. A tag's own
+# cache is invisible to the next tag (GitHub scopes caches to the ref that
+# saved them, and every ref can read main's), so without it each release
+# compiled every dependency from scratch: 1.9.0 spent about 4.5 of macOS's
+# 15 minutes on them.
 #
 # Updates: every installer is signed with Tokai's updater key (the secrets
 # TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD; the public
@@ -24,6 +30,8 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * 1"
 
 permissions:
   contents: write
@@ -40,15 +48,18 @@ jobs:
       matrix:
         include:
           - name: macOS (universal)
+            cache: macos
             os: macos-latest
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
             args: --target universal-apple-darwin
           # 22.04 keeps the Linux builds on an older glibc, so they run on more distributions.
           - name: Linux (x64)
+            cache: linux
             os: ubuntu-22.04
             rust_targets: ""
             args: ""
           - name: Windows (x64)
+            cache: windows
             os: windows-latest
             rust_targets: ""
             args: ""
@@ -80,9 +91,13 @@ jobs:
         with:
           targets: ${{ matrix.rust_targets }}
 
+      # One key per platform, shared by tags and main; saved only on main, the
+      # one ref every tag can read (see the top of this file).
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          shared-key: release-${{ matrix.cache }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build and attach to the draft release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -133,6 +148,7 @@ jobs:
             src-tauri/target/**/release/bundle/msi/*.msi
             src-tauri/target/**/release/bundle/nsis/*.exe
           if-no-files-found: error
+          retention-days: 7
 
   publish:
     name: Publish the release
