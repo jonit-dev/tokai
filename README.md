@@ -82,7 +82,9 @@ The **[guide](https://rsaz.github.io/tokai/docs/)** explains every screen, every
 A compact panel at the corner of your screen with one card per tool: every limit on one line (bar, percent, reset time), the plan you are on, banked limit resets and when they expire.
 
 - **Use … now.** With two or more tools, a line above the cards names the one to spend now: it has room on its main limit (weekly, or the plan's monthly pools on Cursor), and among limits resetting within a week the soonest reset comes first. A second line names that limit, a nearly full side limit ("Grok Bot weekly full, resets in 3h") and what to use next, or when a spent tool comes back. A full side pool such as Grok Bot weekly never hides the whole tool. Its card is marked **Use now**; click the line for **Analytics → Limits**. Tools at 100% now or failing to refresh are never suggested.
+- **Limit reached.** A tool that cannot be used right now (its main limit or a whole-tool limit is spent) says so beside its name. A full side pool never does.
 - **Tabs only for what you use.** All, plus one tab per tool you have. With many tools, the unselected tabs shrink to their logo.
+- **The version you run** sits beside the name in the header, here and in Analytics.
 - **Opens instantly.** It shows the last figures while it refreshes, then updates them. Refresh every 1, 2, 5, 10 or 30 minutes, or on demand.
 - **Pin** keeps it above other windows; unpinned, it tucks away when you click elsewhere.
 - **First launch** fills in tool by tool as Tokai finds each one. Tools you do not have never clutter the panel; **Analytics → Sources** shows how to connect them.
@@ -100,7 +102,7 @@ Analytics is a normal window: resize it, or use the minimize, maximize and close
 <table>
   <tr>
     <td width="50%"><strong>Usage</strong>: tokens by day or hour, share by tool, top models, when you work, and your live limits.</td>
-    <td width="50%"><strong>Live</strong>: burn rate against the sustainable pace, a quota chart with a run-out projection for every weekly limit and each of Cursor's limits (from the meter alone), and the sessions active in the last 30 minutes. Sessions are flagged when their context is over target (Claude 400k, Codex 300k, OpenCode 128k, Antigravity 256k), they run 12 hours or more, they read 100+ files and logs themselves, get 50+ wakeups, or run 200+ turns per prompt; click a flag to copy a fix prompt. Each session lists its subagents and their models, you can rename it, and a chart shows the most sessions you ran at once each day.</td>
+    <td width="50%"><strong>Live</strong>: burn rate against the sustainable pace, a quota chart with a run-out projection for every weekly limit and each of Cursor's limits (from the meter alone, each in its own color; with All Sources picked, Cursor's weekly limit joins the chart and its monthly ones are named under it), and the sessions active in the last 30 minutes. Sessions are flagged when their context is over target (Claude 400k, Codex 300k, OpenCode 128k, Antigravity 256k), they run 12 hours or more, they read 100+ files and logs themselves, get 50+ wakeups, or run 200+ turns per prompt; click a flag to copy a fix prompt. Each session lists its subagents and their models, you can rename it, and a chart shows the most sessions you ran at once each day.</td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/analytics.png" alt="Analytics, Usage view"></td>
@@ -122,7 +124,7 @@ Estimates are labelled as estimates. Limits come straight from each provider; to
 
 **Analytics → Checkup** compares your Claude Code `settings.json` and Codex `config.toml` with targets that keep token use down: compact before the context gets huge (at most 400k for Claude, 300k for Codex), at most 3 concurrent subagents nested at most 1 deep, a pinned worker model, low or medium worker reasoning, at most 4 parallel tool calls, and every `MEMORY.md` within the 200 lines Claude Code loads. Each setting that misses has **Copy fix prompt**, a prompt you paste into an agent.
 
-Below the settings, **Active sessions** lists the warnings on sessions running now, and **Leaks in the last 30 days** ranks four habits across your past sessions by their share of tokens: compacting late, the session reading files and logs itself, wakeups, and loops that run without a budget.
+Below the settings, **Active sessions** lists the warnings on sessions running now, and **Leaks in the last 30 days** ranks four habits across your past sessions by their share of tokens: compacting late (more than 2% past the target), the session reading files and logs itself, wakeups, and loops that run without a budget.
 
 **Auto Fix** lists every repair that would change a file, all ticked. Untick what you want to keep, then **Back up and apply**: each file is copied to `<file>.tokai-backup` first, an existing lower limit or a pinned model stays, JSON keeps its key order and TOML its comments. Nothing is written until you click, and if one file cannot be written the others are put back.
 
@@ -137,6 +139,7 @@ Where your desktop has a tray (Windows, the macOS menu bar, KDE, XFCE, Cinnamon,
 - Clicking away or the panel's **X** hides it to the tray. The tray menu has **Show Tokai, Refresh now, Open Analytics, Start at login** and **Quit**.
 - The icon's tooltip (Windows, macOS) has a line per tool with its reset time; on Linux the same figures are the first line of the tray menu. A small dot appears when a limit passes 80%.
 - On macOS there is no Dock icon.
+- **A ring per tool** (off until you turn it on in **Settings → Tray and startup**): each tool gets its own tray icon in place of the Tokai icon. The ring is its weekly limit (monthly on Cursor) in the color of its bar in the panel: green under 50%, yellow from 50%, red from 80%. A white notch marks today's even share, a ring ahead of an even pace turns yellow early, and a red **!** shows only while the tool cannot be used. On Windows and macOS, hover a ring for a card with every limit; on Linux the same lines head the ring's menu.
 
 Without a tray (plain GNOME), clicking away minimizes the panel to the dock and the **X** quits.
 

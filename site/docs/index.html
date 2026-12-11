@@ -97,6 +97,7 @@
             <ul>
               <li><strong>With a tray</strong> (Windows, the macOS menu bar, KDE, XFCE, Cinnamon, Ubuntu, or GNOME with the AppIndicator extension), Tokai lives there. Clicking away or the panel's <strong>X</strong> hides it; the tray menu has <strong>Show Tokai</strong>, <strong>Refresh now</strong>, <strong>Open Analytics…</strong>, <strong>Start at login</strong> and <strong>Quit Tokai</strong>. On Windows and macOS a click on the icon also shows or hides the panel; on Linux the icon only opens the menu.</li>
               <li>The tray tooltip (Windows and macOS) has a line per tool with the same limit as its ring in the panel and when it resets, such as “Claude 42% · resets in 3d 4h”. Any other limit at 80% or more, such as a side pool, is named in parentheses: “Cursor 4% (Grok Bot weekly 94%)”. Windows keeps tooltips short, so with many tools the reset times go first, then the side limits' names (a count such as “(+2 ≥80%)” stays); every tool keeps its figure. A dot appears on the icon when any limit passes 80% (not on macOS). Linux trays show no tooltips, so on Linux the figures are the first, greyed-out entry of the tray menu, with every side limit named.</li>
+              <li><strong>A ring per tool</strong> (off until you turn it on in <strong>Settings → Tray and startup</strong>): each tool you have gets its own tray icon in place of the Tokai icon, with one switch per tool to leave any out. The ring is the tool's weekly limit (monthly on Cursor) and takes the color of that limit's bar in the panel: green under 50%, yellow from 50%, red from 80%. A white notch marks where an even pace would be by the end of today; a ring that is ahead of an even pace turns yellow early. A red <strong>!</strong> appears only while the tool cannot be used, because its main limit or a whole-tool limit (session, 5-hour, weekly) is spent; a full side pool never raises it. On Windows and macOS, rest the pointer on a ring for a card with the tool's status and a row per limit. On Linux, where trays report no hover, the same lines are the first entries of the ring's menu. Every ring's menu has the same actions as the Tokai icon's.</li>
               <li><strong>Without a tray</strong> (plain GNOME), clicking away minimizes the panel and the <strong>X</strong> quits Tokai.</li>
               <li><strong><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd></strong> shows or hides the panel where the desktop lets apps register shortcuts. On Wayland it is not registered: add a custom shortcut in your desktop's settings that runs <code>tokai --toggle</code>.</li>
               <li><strong>Start at login</strong> is in <strong>Settings → Tray and startup</strong> and a checkbox in the tray menu; both stay in step. With a tray, Tokai then starts quietly there; without one, it opens the panel.</li>
@@ -115,6 +116,7 @@
 
           <h3>Header</h3>
           <dl class="terms">
+            <div><dt>Version</dt><dd>The version you are running sits beside the <strong>tokai</strong> name, here and in the Analytics top bar. Compare it with the <a href="https://github.com/rsaz/tokai/releases">releases</a> to see whether you are up to date, and quote it when you report a problem.</dd></div>
             <div><dt>Refresh interval</dt><dd>How often limits are read: 1, 2, 5 (default), 10 or 30 minutes. Claude's live usage is read at most every 3 minutes whatever you pick.</dd></div>
             <div><dt>Refresh</dt><dd>Reads every tool again now. A refresh gives each tool up to 60 seconds; one that does not answer in time shows an error and the others carry on.</dd></div>
             <div><dt>Pin</dt><dd>Pinned, the panel stays on top. Unpinned, it hides when you click elsewhere.</dd></div>
@@ -130,6 +132,7 @@
           <ul>
             <li>The first line shows the account type (Individual, Team, Enterprise, API) and the plan.</li>
             <li>Each <strong>limit</strong> is one line: a bar, the percent used, and when it resets (or its spend, like “$312 / $400”). Bars turn yellow at 50% and red at 80%.</li>
+            <li><strong>Limit reached</strong> appears beside a tool's name while the tool cannot be used: its main limit or a whole-tool limit (session, 5-hour, weekly) is spent. Hover it for which limit and when it comes back. A full side pool, such as Fable weekly, never shows it.</li>
             <li>Counts and balances without a cap, such as <strong>Credits</strong> and <strong>Limit resets</strong>, are values, not bars, under a divider. <strong>Limit resets</strong> shows the resets you have banked and when the next one expires: “2 · expires in 5d”.</li>
             <li>An <strong>API</strong> line appears when the account also has API billing. It is a separate wallet and never part of the plan's percent. On its own it shows the credit your plan includes (Max $100, Ultra $200 a month). Paste a Console Admin key under <strong>Settings → Claude Console spend</strong> and it shows this month's spend: a bar against the included credit (“$37.20 / $200 this month”), or the amount alone on a plan with none. Anthropic's cost data runs a few hours behind, so Tokai reads it at most every 15 minutes. If the key cannot read spend, the line says why instead of showing 0%.</li>
             <li><strong>Use … now:</strong> with two or more tools, a line above the cards names the one to use now: it has room on its main limit (weekly, or the plan’s monthly pools on Cursor), and among limits resetting within a week the soonest reset comes first: “Use Codex now · 40% left · resets in 6h”. A second line names that limit, a nearly full side limit, and what to use next or when a spent tool comes back: “Cursor models · Grok Bot weekly full, resets in 3h · Next: Claude”. A full side pool never hides the whole tool. Its card is marked <strong>Use now</strong>. The tooltip adds an estimate of how much would go unused at the pace so far. A tool at 100% right now or failing to refresh is never suggested. Click it for Analytics → Limits.</li>
@@ -203,7 +206,7 @@
               <li>The chip, such as <strong>“4.1× the sustainable pace”</strong>, is the one divided by the other: green at or under 1×, yellow above, red above 2×.</li>
             </ul>
             <p>It is an estimate, labelled as one.</p>
-            <p><strong>Cursor</strong> bills monthly and has several limits (Cursor models, Other models, Grok Bot weekly), each picked on its own. Cursor's records do not say which limit a token counted against, so its gauge comes from the meter alone: <strong>%/h</strong> is the average since the limit's window began, with no tokens per hour.</p>
+            <p><strong>Cursor</strong> bills monthly and has several limits (Cursor models, Other models, Grok Bot weekly), each picked on its own, with Cursor or with All Sources picked in the sidebar. Cursor's records do not say which limit a token counted against, so its gauge comes from the meter alone: <strong>%/h</strong> is the average since the limit's window began, with no tokens per hour.</p>
 
             <h4>Quota</h4>
             <p>Every tool's weekly limit, and each of Cursor's limits, on one calendar, 0 to 100%:</p>
@@ -212,7 +215,11 @@
               <li>the <strong>estimated used</strong> curve, from your measured tokens, ending at the live percent;</li>
               <li>a dashed <strong>projection</strong> at the pace of the last 24 hours. If it reaches 100% before the reset, the legend says when it <strong>runs out</strong>; otherwise it says when the limit <strong>resets</strong>.</li>
             </ul>
-            <p>Cursor's limits run on their own windows (a month for the plan, a week for Grok Bot) and are drawn from the meter alone: no estimated used curve, and the projection follows the average so far. The legend marks them <strong>estimated from the meter</strong>. They show with Cursor picked in the sidebar; All Sources keeps the weekly calendar.</p>
+            <p>Cursor's limits run on their own windows (a month for the plan, a week for Grok Bot) and are drawn from the meter alone: no estimated used curve, and the projection follows the average so far. The legend marks them <strong>estimated from the meter</strong>.</p>
+            <ul>
+              <li>With <strong>Cursor</strong> picked in the sidebar, each limit has a color of its own: Cursor models blue, Other models magenta, Grok Bot weekly green. Two limits at the same percent on the same window draw on the same line: the dashes then alternate both colors, the second limit is a ring around the first one's dot, and the legend says <strong>same line as</strong> the other.</li>
+              <li>With <strong>All Sources</strong> picked, the chart is one weekly calendar. Grok Bot weekly fits it and is drawn in Cursor's blue. The monthly limits would squeeze every weekly line into a corner, so they are named under the legend with their percent instead: “Longer windows are drawn on the tool's own view · Cursor: Cursor models 34%, Other models 58%”.</li>
+            </ul>
 
             <h4 id="active-agents">Active agents</h4>
             <p>Sessions with a turn in the last 30 minutes, for Claude Code, Codex, OpenCode and Antigravity (Cursor does not record sessions). The list refreshes every 30 seconds.</p>
@@ -320,7 +327,7 @@
               <table>
                 <thead><tr><th>Leak</th><th>A session counts when</th></tr></thead>
                 <tbody>
-                  <tr><td>Sessions compact too late</td><td>a turn's context passed 400k (Claude Code) or 300k (Codex)</td></tr>
+                  <tr><td>Sessions compact too late</td><td>a turn's context went more than 2% past 400k (Claude Code) or 300k (Codex). The margin is there because compaction runs after the turn that crosses the limit, so a session that compacts on time still peaks a little over it</td></tr>
                   <tr><td>The caller reads files and logs itself</td><td>100 or more reads by the session itself</td></tr>
                   <tr><td>Too many wakeups</td><td>50 or more wakeup messages</td></tr>
                   <tr><td>Autonomous loops run without a budget</td><td>200 or more turns per prompt</td></tr>
@@ -411,6 +418,13 @@
           <figure class="shot">
             <img src="../img/edit-layout.png" width="1120" height="1000" alt="Analytics in Edit layout: Live pinned at the top of the sidebar, a pin on hover beside Usage, the bar with Reset and Done, and every card outlined, ready to drag" loading="lazy">
           </figure>
+
+          <h3 id="settings-tray">Tray and startup</h3>
+          <ul>
+            <li><strong>Show Tokai in the tray</strong> (menu bar on macOS), on by default. Off, Tokai acts as on a desktop with no tray.</li>
+            <li><strong>A ring per tool</strong>, off by default: a usage ring for each tool in place of the Tokai icon, and under it a switch per tool. What the rings show is under <a href="#start-tray">Tray, shortcut and start at login</a>.</li>
+            <li><strong>Start at login</strong>, the same switch as in the tray menu.</li>
+          </ul>
 
           <h3 id="notifications">Notifications</h3>
           <p>Off until you switch on <strong>Desktop notifications</strong>. Alerts are checked on every refresh, also while Tokai sits in the tray, and each fires once per limit and window, even across restarts.</p>
