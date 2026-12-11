@@ -76,7 +76,9 @@ function weekOne(buckets: HourBucket[], pct: number | null, leaks: LeakSession[]
   const kv = memory();
   if (pct !== null)
     kv.setItem(KEY, JSON.stringify({ readings: [reading(pct, END - 600, fullAt)], weeks: [], xpBanked: 0 }));
-  return readLeaderboard(history(buckets, LATER, leaks), [], LATER, kv).weeks.find((w) => w.inputs.start === wk(1));
+  return readLeaderboard(history(buckets, LATER, leaks), { providers: [] }, LATER, kv).weeks.find(
+    (w) => w.inputs.start === wk(1),
+  );
 }
 
 // F1 plan size and F2 volume: twice the limit used the same way (2× tokens, same %) scores the same.
@@ -93,7 +95,12 @@ function weekOne(buckets: HourBucket[], pct: number | null, leaks: LeakSession[]
   const backfilled = (scale: number) => {
     const now = END + 3 * DAY; // the current window started at END
     const buckets = [...work(END, 7, 1000 * scale), ...work(END + 7 * DAY, 3, 2000 * scale)];
-    const board = readLeaderboard(history(buckets, now), [provider(30, END, END + 7 * DAY, now)], now, memory());
+    const board = readLeaderboard(
+      history(buckets, now),
+      { providers: [provider(30, END, END + 7 * DAY, now)] },
+      now,
+      memory(),
+    );
     return board.weeks.find((w) => w.inputs.start === wk(1));
   };
   const one = backfilled(1);
@@ -120,7 +127,7 @@ function weekOne(buckets: HourBucket[], pct: number | null, leaks: LeakSession[]
   const late = weekOne(buckets, 50, [], null);
   const kv = memory();
   kv.setItem(KEY, JSON.stringify({ readings: [reading(50, END - 2 * DAY - 1)], weeks: [], xpBanked: 0 }));
-  const board = readLeaderboard(history(buckets, LATER), [], LATER, kv);
+  const board = readLeaderboard(history(buckets, LATER), { providers: [] }, LATER, kv);
   const w = board.weeks.find((x) => x.inputs.start === wk(1))?.inputs.windows[0];
   // 50% from the 10k tokens before it, so 600 more tokens add 3%.
   assert(Math.abs((w?.pct ?? 0) - 53) < 1e-9 && w?.estimated, `top-up gave ${w?.pct}% estimated ${w?.estimated}`);
@@ -128,7 +135,9 @@ function weekOne(buckets: HourBucket[], pct: number | null, leaks: LeakSession[]
   // Enough tokens after the reading to run out: the slot that crosses 100% starts the lockout.
   const run = [...work(END, 5, 1000), bucket("claude", END - DAY, 20_000)];
   kv.setItem(KEY, JSON.stringify({ readings: [reading(50, END - 2 * DAY - 1)], weeks: [], xpBanked: 0 }));
-  const out = readLeaderboard(history(run, LATER), [], LATER, kv).weeks.find((x) => x.inputs.start === wk(1));
+  const out = readLeaderboard(history(run, LATER), { providers: [] }, LATER, kv).weeks.find(
+    (x) => x.inputs.start === wk(1),
+  );
   const spent = out?.inputs.windows[0];
   assert(spent?.pct === 100 && Math.abs(spent.lockedHours - 23.75) < 0.01, `run-out: ${JSON.stringify(spent)}`);
 }
@@ -186,7 +195,12 @@ function weekOne(buckets: HourBucket[], pct: number | null, leaks: LeakSession[]
   // Leagues, XP, badges.
   const run = [95, 96, 97, 98].map((pct, k) => week(k, pct));
   const game = scoreBoard(run, 0, wk(9));
-  assert(game.league?.name === "Obsidian" && game.league.next === null, `league ${JSON.stringify(game.league)}`);
+  assert(game.league?.name === "Token Legend" && game.league.next === null, `league ${JSON.stringify(game.league)}`);
+  const obsidian = scoreBoard([week(0, 80, 5, { cleanWeight: 0 }), week(1, 100, 5, { cleanWeight: 0 })], 0, wk(9));
+  assert(
+    obsidian.league?.name === "Obsidian" && obsidian.league.next?.gap === 5,
+    `Obsidian: ${JSON.stringify(obsidian.league)}`,
+  );
   assert(game.xp === 10 * (97 + 98 + 98 + 99), `XP ${game.xp}`);
   assert(
     game.earned.fire === 1 && game.earned.pacemaker === 1 && game.earned.best === 2,
@@ -213,20 +227,23 @@ function weekOne(buckets: HourBucket[], pct: number | null, leaks: LeakSession[]
   const saved = readStore(kv).readings;
   assert(saved.length === 1 && saved[0].pct === 100, `readings ${JSON.stringify(saved)}`);
   assert(saved[0].fullAt === END - DAY && saved[0].at === END - 600, "the first 100% was not kept");
-  // A restart reads the same store; closing the week freezes it and drops its readings.
+  // A restart reads the same store; closing the week freezes it and drops its readings,
+  // but not while tools are still being checked (their limits drive the backfill).
   const buckets = work(END, 6, 1000);
-  const first = readLeaderboard(history(buckets, LATER), [], LATER, kv);
+  readLeaderboard(history(buckets, LATER), { providers: [], pending: ["claude"] }, LATER, kv);
+  assert(!readStore(kv).weeks.length, "a week froze while tools were still being checked");
+  const first = readLeaderboard(history(buckets, LATER), { providers: [] }, LATER, kv);
   const frozen = readStore(kv);
   assert(frozen.weeks.some((w) => w.start === wk(1)) && !frozen.readings.length, "week 1 was not frozen");
   assert(!JSON.stringify(frozen).match(/"(score|pace|clean|xp)"/), "F8: the store holds a score");
   // Months later the history no longer reaches week 1: the frozen inputs give the same score.
-  const later = readLeaderboard(history([], wk(10)), [], wk(10), kv);
+  const later = readLeaderboard(history([], wk(10)), { providers: [] }, wk(10), kv);
   const s1 = first.weeks.find((w) => w.inputs.start === wk(1));
   const s2 = later.weeks.find((w) => w.inputs.start === wk(1));
   assert(s1?.pace === 86 && s1.score === s2?.score, `frozen week rescored: ${s1?.score} vs ${s2?.score}`);
   // A year on, week 1 leaves the store but its XP stays.
   const xp = later.xp;
-  const yearOn = readLeaderboard(null, [], wk(60), kv);
+  const yearOn = readLeaderboard(null, { providers: [] }, wk(60), kv);
   assert(yearOn.xp === xp && !readStore(kv).weeks.some((w) => w.start === wk(1)), `XP went from ${xp} to ${yearOn.xp}`);
 }
 

@@ -89,6 +89,10 @@ function sampleInsights(now: number): Pick<UsageHistory, "activity" | "leaks" | 
       leak("claude", "storefront", 4, 7_500_000, [366_000, 940, 64, 1_280, 40], ["reads", "wakeups"]),
       leak("claude", "world-editor", 1, 4_200_000, [452_000, 120, 0, 610, 12], ["context", "reads"]),
       leak("codex", "data-pipeline", 9, 2_100_000, [180_000, 30, 0, 820, 3], ["loop"]),
+      // Older ones, so the Leaderboard's past weeks differ in Efficiency.
+      leak("claude", "storefront", 13, 9_500_000, [340_000, 700, 12, 900, 20], ["reads"]),
+      leak("codex", "sync-worker", 17, 3_000_000, [290_000, 400, 0, 1_100, 5], ["context"]),
+      leak("claude", "world-editor", 26, 14_000_000, [470_000, 1_500, 80, 2_000, 30], ["context", "reads", "wakeups"]),
     ],
     leakWeight: 150_000_000,
   };

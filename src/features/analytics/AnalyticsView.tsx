@@ -17,6 +17,7 @@ import {
   weekGrid,
 } from "../../lib/history";
 import {
+  CARD_VIEWS,
   type CardId,
   defaultLayout,
   type Layout,
@@ -28,13 +29,14 @@ import {
 import "../../styles/attention.css";
 import { TOOL_NAMES } from "../../lib/sessions";
 import type { Appearance } from "../../lib/theme";
-import type { AnalyticsSection, AnalyticsTab, SourceId, UsageHistory, UsageSnapshot } from "../../lib/types";
+import type { AnalyticsTab, SourceId, UsageHistory, UsageSnapshot } from "../../lib/types";
 import { dragFromBar } from "../../lib/windowMode";
 import CheckupPane from "../checkup/CheckupPane";
 import SettingsPane from "../settings/SettingsPane";
 import { Board, type CardData, cardFor } from "./AnalyticsCards";
 import AnalyticsSidebar from "./AnalyticsSidebar";
 import { EditLayoutButton, LayoutBar, RangePicker } from "./HeaderControls";
+import { createLeaderboard } from "./Leaderboard";
 import SourcesPane from "./SourcesPane";
 
 type ProviderSource = Exclude<SourceId, "all">;
@@ -58,6 +60,16 @@ const NAMES: Record<ProviderSource, string> = TOOL_NAMES;
 
 const HISTORY_REFRESH_MS = 5 * 60_000;
 
+/** The Leaderboard has its own heading; the other views share one. */
+const USAGE_HEADING = {
+  title: "Usage Analytics",
+  sub: "Limits are live from each provider. Tokens are measured from the tools' own records.",
+};
+const LEADERBOARD_HEADING = {
+  title: "Leaderboard",
+  sub: "Your own weeks, ranked by one fair score · a week runs Monday to Monday",
+};
+
 export default function AnalyticsView(props: AnalyticsViewProps) {
   const start = pinnedAnalytics();
   // Browser preview only: `?tab=sources` or `?tab=settings` opens that tab.
@@ -67,13 +79,9 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
   );
   const onAnalytics = () => tab() === "analytics";
   const [source, setSource] = createSignal<SourceId>("all");
-  // Browser preview only: `?section=models` or `?section=limits` opens that view.
+  // Browser preview only: `?section=models` (any view id) opens that view.
   const previewSection = new URLSearchParams(window.location.search).get("section");
-  const [section, setSection] = createSignal<AnalyticsSection>(
-    previewSection === "live" || previewSection === "models" || previewSection === "limits"
-      ? previewSection
-      : start.section,
-  );
+  const [section, setSection] = createSignal(CARD_VIEWS.find((v) => v.id === previewSection)?.id ?? start.section);
   // Which view and lane each card sits in. Edit mode drags them around.
   const [layout, setLayout] = createSignal<Layout>(readLayout());
   function changeLayout(next: Layout) {
@@ -145,6 +153,7 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
     props.snapshot.providers.filter((p) => (source() === "all" || p.source === source()) && p.status !== "not_set_up"),
   );
   const shownSources = createMemo(() => SOURCE_ORDER.filter((s) => source() === "all" || s === source()));
+  const heading = () => (section() === "leaderboard" ? LEADERBOARD_HEADING : USAGE_HEADING);
   const rangeText = () => (range() === "today" ? "today" : range() === "7d" ? "last 7 days" : "last 30 days");
 
   const cardData: CardData = {
@@ -160,6 +169,8 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
     providers,
     history,
     now,
+    board: createLeaderboard(viewCards, history, () => props.snapshot, now),
+    onCheckup: () => setTab("checkup"),
   };
   const renderCard = (card: CardId) => cardFor(card, cardData);
 
@@ -214,10 +225,8 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
           <Show when={tab() === "analytics"}>
             <div class="analytics__header">
               <div>
-                <h1 class="analytics__title">Usage Analytics</h1>
-                <p class="analytics__subtitle">
-                  Limits are live from each provider. Tokens are measured from the tools' own records.
-                </p>
+                <h1 class="analytics__title">{heading().title}</h1>
+                <p class="analytics__subtitle">{heading().sub}</p>
               </div>
               <div class="analytics__actions">
                 <Show when={usesHistory() && history()}>

@@ -1,6 +1,6 @@
 import { projectLimit, tokensBetween, weeklyOf } from "./burn.ts";
 import { type Leaderboard, scoreBoard, xpOf } from "./leaderboardScore.ts";
-import type { HourBucket, ProviderUsage, SourceId, UsageHistory } from "./types.ts";
+import type { HourBucket, ProviderUsage, SourceId, UsageHistory, UsageSnapshot } from "./types.ts";
 
 /**
  * Leaderboard inputs (PRD-004): the user's weeks, each made of its weekly windows' final used %, its
@@ -293,17 +293,21 @@ export function weekInputs(
 /**
  * The leaderboard: frozen weeks from the store, the rest from the history. Closed weeks the history
  * has read past are frozen (their readings go), so they keep their figures after the history moves on.
+ * Nothing freezes while tools are still being checked (a first launch): their limits drive the backfill.
  */
 export function readLeaderboard(
   history: UsageHistory | null,
-  providers: ProviderUsage[],
+  snapshot: Pick<UsageSnapshot, "providers" | "pending">,
   now: number,
   storage: KV,
 ): Leaderboard {
   const store = readStore(storage);
   const frozen = new Set(store.weeks.map((w) => w.start));
-  const live = history ? weekInputs(history, providers, store.readings, now).filter((w) => !frozen.has(w.start)) : [];
-  const closing = live.filter((w) => history && weekEnd(w.start) <= Math.min(history.readAt, now));
+  const live = history
+    ? weekInputs(history, snapshot.providers, store.readings, now).filter((w) => !frozen.has(w.start))
+    : [];
+  const settled = history && !snapshot.pending?.length;
+  const closing = live.filter((w) => settled && weekEnd(w.start) <= Math.min(history.readAt, now));
   const old = store.weeks.filter((w) => w.start < now - KEEP_SECS);
   if (closing.length || old.length) {
     const kept = [...store.weeks.filter((w) => !old.includes(w)), ...closing];

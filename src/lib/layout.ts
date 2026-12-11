@@ -21,6 +21,7 @@ export const START_VIEWS: { id: StartView; label: string; group: "Panel" | "Anal
   { id: "analytics:live", label: "Live", group: "Analytics" },
   { id: "analytics:models", label: "Models", group: "Analytics" },
   { id: "analytics:limits", label: "Limits", group: "Analytics" },
+  { id: "analytics:leaderboard", label: "Leaderboard", group: "Analytics" },
   { id: "checkup", label: "Checkup", group: "Analytics" },
   { id: "sources", label: "Sources", group: "Analytics" },
   { id: "settings", label: "Settings", group: "Analytics" },
@@ -152,7 +153,12 @@ export type CardId =
   | "active-agents"
   | "agent-peaks"
   | "models"
-  | "limits";
+  | "limits"
+  | "lb-standing"
+  | "lb-pace"
+  | "lb-clean"
+  | "lb-achievements"
+  | "lb-weeks";
 
 /** Full width above the columns, the left and right columns, full width below. */
 export type Lane = "top" | "left" | "right" | "bottom";
@@ -165,6 +171,7 @@ export const CARD_VIEWS: { id: AnalyticsSection; label: string }[] = [
   { id: "live", label: "Live" },
   { id: "models", label: "Models" },
   { id: "limits", label: "Limits" },
+  { id: "leaderboard", label: "Leaderboard" },
 ];
 
 export const LANES: { id: Lane; label: string }[] = [
@@ -187,6 +194,12 @@ export const CARD_TITLES: Record<CardId, string> = {
   "agent-peaks": "Agent peaks",
   models: "Models table",
   limits: "Limits by tool",
+  // In default order: a card the saved layout lacks goes back in this order.
+  "lb-standing": "Your standing",
+  "lb-clean": "Efficiency",
+  "lb-pace": "Pace",
+  "lb-weeks": "Your weeks",
+  "lb-achievements": "Achievements",
 };
 
 /** Cards that follow the range picker (Today, 7D, 30D). */
@@ -208,6 +221,8 @@ export function defaultLayout(): Layout {
     live: { top: [], left: ["weekly-quota"], right: ["burn"], bottom: ["active-agents", "agent-peaks"] },
     models: { ...empty(), top: ["models"] },
     limits: { ...empty(), top: ["limits"] },
+    // Three cards across the top (that lane is a row on this board), the ranked table below.
+    leaderboard: { ...empty(), top: ["lb-standing", "lb-clean", "lb-pace"], bottom: ["lb-weeks", "lb-achievements"] },
   };
 }
 
@@ -239,7 +254,7 @@ function savedLane(raw: unknown, view: AnalyticsSection, lane: Lane): unknown[] 
  * release added) goes back to its default place.
  */
 export function sanitizeLayout(raw: unknown): Layout {
-  const layout: Layout = { usage: empty(), live: empty(), models: empty(), limits: empty() };
+  const layout: Layout = { usage: empty(), live: empty(), models: empty(), limits: empty(), leaderboard: empty() };
   const seen = new Set<CardId>();
   for (const { id: view } of CARD_VIEWS) {
     for (const { id: lane } of LANES) {

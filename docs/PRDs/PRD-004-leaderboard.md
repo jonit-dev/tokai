@@ -47,16 +47,14 @@ A new Analytics view, **Leaderboard**, that ranks the user's own weeks by one fa
 ### Game layer
 
 - **XP**: each ranked week adds `10 × S`. XP never goes down.
-- **League** from the mean S of the last 4 ranked weeks: Bronze < 50, Silver ≥ 50, Gold ≥ 65, Platinum ≥ 80, Obsidian ≥ 90. It can drop. The card shows the gap to the next league.
+- **League** from the mean S of the last 4 ranked weeks: Bronze < 50, Silver ≥ 50, Gold ≥ 65, Platinum ≥ 80, Obsidian ≥ 90, Token Legend ≥ 95. It can drop. The card shows the gap to the next league.
 - **Streak**: consecutive ranked weeks with S ≥ 70. Rest weeks pause it.
 - **Achievements** (5): Quota Sniper (a window ends at ≥ 95% used with 0 locked hours), Clean Sheet (C = 100 in a ranked week), Pacemaker (P ≥ 90 for 3 ranked weeks in a row), Personal Best (S beats every earlier week), On Fire (4-week streak).
 
 ### Cards (one Board view, default layout)
 
-- top: **Your standing** (league, XP, streak, this week's S, badges).
-- left: **Pace** (semicircle gauge, reuses the arc helpers in `BurnGauge.tsx`) and **Efficiency** (C bar, leak sessions count with a link to Checkup, tokens and cache-hit as stats).
-- right: **Achievements**.
-- bottom: **Your weeks** table: rank, week, S, P, C, tokens, cache-hit, badges. The current week shows "in progress".
+- top, one row of three as in the mockup: **Your standing** (league badge art, XP, streak, progress to the next league, this week's S, earned achievements), **Efficiency** (clean share, leak share and cache-hit as bars, a link to Checkup), **Pace** (semicircle gauge, reuses the arc helpers in `BurnGauge.tsx`, best week as a tick).
+- bottom: **Your weeks** table (rank with medals, week, league, S, P · C, tokens · cache-hit, XP, achievements; the current week sits at its projected place, highlighted, "in progress"), then **Achievements** (five tiles).
 
 ### Data flow
 
@@ -110,6 +108,9 @@ flowchart LR
 - 2026-12-10 (agent): Tokai stores score inputs (final used % per window, locked hours, weights). This is derived results, not token history, so the accounting rule "never stored by Tokai as its own history" still holds. AGENTS.md gets one line that says so.
 - 2026-12-10 (agent): storage is `localStorage` key `tokai.leaderboard.v1`, the same pattern as `tokai.snapshot.v1`. Entries older than 52 weeks are dropped.
 - 2026-12-10 (agent): the score week is the local calendar week, Monday 00:00 to Monday 00:00. A tool window counts in the week where it ends.
+- 2026-12-10 (João): the layout follows his mockup (three cards across the top, ranked table with medals below) and uses his league badge art, which adds a sixth league, Token Legend (agent: at a mean of 95).
+- 2026-12-10 (agent): nothing freezes while the snapshot still has `pending` tools (a first launch): the live weekly limits drive the backfill, so a week frozen without them would lose its pace for good. Found in the browser preview.
+- 2026-12-10 (agent): XP, league, streak and badges count closed weeks only. The current week shows its projected S and its projected place in the table, but earns nothing until it closes.
 - 2026-12-10 (agent): the TypeScript `weight` repeats the price ratios of `stats.rs:64`. Both places carry a comment that names the other. A second copy is cheaper than a change to the history IPC contract.
 
 ## Execution Phases
@@ -122,11 +123,11 @@ flowchart LR
 - [x] Recorder keeps the final reading, freezes closed weeks and survives a reload of the store — proof: same check, recorder cases — covers AC-3 logic. Evidence: recorder, freeze, 10-weeks-later and 52-weeks-later cases pass.
 
 #### Phase 2: Leaderboard view
-**Status:** NOT STARTED
-**Files:** `src/lib/types.ts` (`AnalyticsSection` += `leaderboard`), `src/lib/layout.ts` (view, 5 card ids, titles, default layout), `src/features/analytics/Leaderboard.tsx` (new: 5 cards), `src/features/analytics/AnalyticsCards.tsx` (`cardFor` cases), `src/features/analytics/BurnGauge.tsx` (export the arc helpers), styles, `src/mocks/history.ts` (4+ weeks for the preview).
+**Status:** DONE
+**Files:** `src/lib/types.ts` (`AnalyticsSection` += `leaderboard`), `src/lib/layout.ts` (view, 5 card ids, titles, default layout), `src/features/analytics/Leaderboard.tsx` (new: 5 cards), `src/features/analytics/AnalyticsCards.tsx` (`cardFor` cases), `src/features/analytics/BurnGauge.tsx` (export the arc helpers), styles, `src/mocks/history.ts` (leaks spread over 4+ weeks for the preview), `src/features/analytics/LeaderboardWeeks.tsx` and `leaderboardTips.ts` (new: table, achievements, tooltip text; 350-line cap), `src/assets/leagues/*.webp` (new: six league badges cropped from João's art), `src/components/InfoTip.tsx` (children as the trigger, so a score explains itself).
 **Implementation:** theme tokens only, no hard-coded backgrounds. Scores read from Phase 1. `InfoTip` on each score shows the formula with the week's inputs.
-- [ ] Old saved layouts load and gain the view — proof: `node --import tsx --test src/lib/layout.check.ts` — covers AC-5.
-- [ ] Browser preview `?section=leaderboard` shows the 5 cards on mock data, with formula tooltips — proof: screenshots in `~/Downloads/tokai-leaderboard/` — covers AC-1 (preview), AC-4.
+- [x] Old saved layouts load and gain the view — proof: `node --import tsx --test src/lib/layout.check.ts` — covers AC-5. Evidence (2026-12-10): passes; red-green: without `restoreMissing` the old-layout case fails.
+- [x] Browser preview `?section=leaderboard` shows the 5 cards on mock data, with formula tooltips — proof: screenshots in `~/Downloads/tokai-leaderboard/` — covers AC-1 (preview), AC-4. Evidence: `01-preview-top.png`, `02-preview-weeks-achievements.png`, `03-preview-score-formula-tooltip.png`.
 
 #### Phase 3: Real app, gates and docs
 **Status:** NOT STARTED

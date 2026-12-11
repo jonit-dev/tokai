@@ -9,10 +9,13 @@ import {
   type weekGrid,
 } from "../../lib/history";
 import { CARD_TITLES, type CardId, type Lane } from "../../lib/layout";
+import type { Leaderboard } from "../../lib/leaderboardScore";
 import type { AnalyticsSection, ProviderUsage, SourceId, UsageHistory } from "../../lib/types";
 import "../../styles/layout.css";
 import { ColumnChart, Heatmap, ModelsTable, ShareBar } from "./Charts";
 import { type CardDragHost, startCardDrag } from "./cardDrag";
+import { CleanCard, PaceCard, Standing } from "./Leaderboard";
+import { Achievements, WeeksTable } from "./LeaderboardWeeks";
 import { LimitsList } from "./LimitsList";
 import LiveCard from "./LiveView";
 
@@ -31,6 +34,9 @@ export type CardData = {
   providers: Accessor<ProviderUsage[]>;
   history: Accessor<UsageHistory | null>;
   now: Accessor<number>;
+  /** Analytics → Leaderboard, computed only while one of its cards shows. */
+  board: Accessor<Leaderboard | null>;
+  onCheckup: () => void;
 };
 
 /** One card, wherever the layout puts it. */
@@ -116,6 +122,16 @@ export function cardFor(card: CardId, d: CardData): JSX.Element {
           </Show>
         </div>
       );
+    case "lb-standing":
+      return <Standing board={d.board()} />;
+    case "lb-pace":
+      return <PaceCard board={d.board()} />;
+    case "lb-clean":
+      return <CleanCard board={d.board()} onCheckup={d.onCheckup} />;
+    case "lb-achievements":
+      return <Achievements board={d.board()} />;
+    case "lb-weeks":
+      return <WeeksTable board={d.board()} />;
     default:
       return <LiveCard card={card} providers={d.providers()} history={d.history()} now={d.now()} source={d.source()} />;
   }

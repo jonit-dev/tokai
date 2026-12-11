@@ -1,0 +1,361 @@
+/* ---- Analytics → Leaderboard (PRD-004). Theme tokens only. ---- */
+
+/* The top lane is a row of cards on this board (the mockup's three across). */
+.board[data-board="leaderboard"] > .board__lane[data-lane="top"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  align-items: stretch;
+}
+.board[data-board="leaderboard"] > .board__lane[data-lane="top"] > .board__item > .card {
+  height: 100%;
+}
+.lb .card__title {
+  margin-bottom: 4px;
+  font-size: 15px;
+}
+.lb-sub {
+  margin: 0 0 12px;
+  color: var(--tokai-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.lb-note {
+  color: var(--tokai-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.lb-foot {
+  margin: 12px 0 0;
+  color: var(--tokai-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.lb-center {
+  text-align: center;
+}
+
+/* Formula tooltips run several lines, and a score is its own trigger. */
+.lb .info-tip {
+  margin-left: 0;
+  vertical-align: baseline;
+}
+.lb .info-tip__bubble {
+  white-space: pre-line;
+  max-width: 360px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.info-tip__value {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dotted color-mix(in srgb, var(--tokai-muted) 70%, transparent);
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: help;
+}
+.info-tip__value:focus-visible {
+  outline: 2px solid var(--tokai-accent);
+  outline-offset: 2px;
+}
+
+/* League colors, for crests and pills alike. */
+[data-league] {
+  --league: var(--tokai-muted);
+}
+[data-league="Bronze"] {
+  --league: color-mix(in srgb, var(--series-claude) 70%, var(--tokai-muted));
+}
+[data-league="Silver"] {
+  --league: color-mix(in srgb, var(--tokai-fg) 75%, var(--tokai-accent));
+}
+[data-league="Gold"] {
+  --league: var(--tokai-warn);
+}
+[data-league="Platinum"] {
+  --league: var(--tokai-accent);
+}
+[data-league="Obsidian"] {
+  --league: var(--series-agy);
+}
+[data-league="Token Legend"] {
+  --league: var(--series-claude);
+}
+
+/* Your standing. */
+.lb-standing__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.lb-standing__head .lb-sub {
+  margin: 2px 0 0;
+}
+.lb-standing__league {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.lb-crest {
+  flex: none;
+  object-fit: contain;
+}
+.lb-standing__head .lb-crest {
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--league) 40%, transparent));
+}
+.lb-crest[data-league="none"] {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+.lb-progress__label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--tokai-muted);
+}
+.lb-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tokai-fg) 8%, transparent);
+  overflow: hidden;
+}
+.lb-progress__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--tokai-accent), var(--series-agy));
+}
+.lb-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0 12px;
+}
+.lb-stat__label {
+  color: var(--tokai-muted);
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+.lb-stat {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.lb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lb-chip {
+  padding: 2px 8px;
+  border: 1px solid var(--tokai-border);
+  border-radius: 6px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* Efficiency: shares with bars, as the mockup's model share. */
+.lb-share {
+  margin-bottom: 12px;
+}
+.lb-share__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+.lb-share__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.lb-share__label {
+  flex: 1;
+  min-width: 0;
+}
+.lb-share__value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.lb-share__bar {
+  height: 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tokai-fg) 8%, transparent);
+  overflow: hidden;
+}
+.lb-share__bar > div {
+  height: 100%;
+  border-radius: inherit;
+}
+.lb-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tokai-accent);
+  font: inherit;
+  cursor: pointer;
+}
+.lb-link:hover {
+  text-decoration: underline;
+}
+
+/* Pace: a thick arc with the score inside it. */
+.lb-gauge {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin-top: 6px;
+}
+.lb-gauge__track,
+.lb-gauge__fill {
+  fill: none;
+  stroke-width: 18;
+  stroke-linecap: round;
+}
+.lb-gauge__track {
+  stroke: color-mix(in srgb, var(--tokai-fg) 9%, transparent);
+}
+.lb-gauge__fill {
+  stroke: color-mix(in srgb, var(--tokai-accent) 70%, var(--tokai-fg));
+}
+/* The score sits inside the arc; its caption goes below, clear of the arc's ends. */
+.lb-gauge__value {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  text-align: center;
+  font-size: 36px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.lb-gauge__caption {
+  margin: 8px 0 0;
+}
+.lb-pill {
+  width: fit-content;
+  margin: 12px auto 0;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+/* Your weeks: the mockup's leaderboard table. */
+.lb-weeks .card__title + .lb-sub {
+  margin-bottom: 10px;
+}
+.lb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.lb-table th {
+  padding: 9px 10px;
+  background: color-mix(in srgb, var(--tokai-fg) 5%, transparent);
+  color: var(--tokai-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.lb-table td {
+  padding: 9px 10px;
+  border-top: 1px solid var(--tokai-border-soft);
+  vertical-align: middle;
+}
+.lb-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lb-table .lb-rank {
+  width: 52px;
+  color: var(--tokai-muted);
+  font-size: 15px;
+}
+.lb-table .lb-score {
+  font-weight: 700;
+}
+.lb-table tr.is-rest td {
+  color: var(--tokai-muted);
+}
+.lb-table tr.is-current td {
+  background: color-mix(in srgb, var(--tokai-accent) 10%, transparent);
+}
+.lb-table tr.is-current td:first-child {
+  box-shadow: inset 3px 0 0 var(--tokai-accent);
+}
+.lb-league-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 4px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--league) 40%, transparent);
+  background: color-mix(in srgb, var(--league) 16%, transparent);
+  color: var(--league);
+  font-size: 11.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+/* Right-hand cells open their tooltip leftward, inside the card. */
+.lb-table td.num .info-tip__bubble {
+  left: auto;
+  right: -6px;
+}
+
+/* Achievements: five tiles across. */
+.lb-achievements {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lb-achievements li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--tokai-border-soft);
+  background: color-mix(in srgb, var(--tokai-fg) 3%, transparent);
+  opacity: 0.55;
+}
+.lb-achievements li.is-earned {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--tokai-accent) 45%, transparent);
+}
+.lb-glyph {
+  font-size: 22px;
+  color: var(--tokai-muted);
+}
+.is-earned .lb-glyph {
+  color: var(--tokai-accent);
+}
+.lb-ach__name {
+  font-weight: 650;
+  font-size: 13px;
+}
+.lb-ach__count {
+  margin-top: auto;
+  padding-top: 4px;
+  color: var(--tokai-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.is-earned .lb-ach__count {
+  color: var(--tokai-accent);
+}

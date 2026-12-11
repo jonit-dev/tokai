@@ -244,7 +244,7 @@ export type ThemeTokens = {
 
 export type AppView = "panel" | "analytics";
 export type AnalyticsTab = "analytics" | "checkup" | "sources" | "settings";
-export type AnalyticsSection = "usage" | "live" | "models" | "limits";
+export type AnalyticsSection = "usage" | "live" | "models" | "limits" | "leaderboard";
 
 /** One setting judged against its target (Rust `checkup::Check`). */
 export type ConfigCheck = {

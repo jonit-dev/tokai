@@ -31,7 +31,13 @@ export const LEAGUES = [
   { name: "Gold", min: 65 },
   { name: "Platinum", min: 80 },
   { name: "Obsidian", min: 90 },
+  { name: "Token Legend", min: 95 },
 ] as const;
+
+/** The league a score of `s` sits in (a week's own, or a mean). */
+export function leagueFor(s: number): (typeof LEAGUES)[number] {
+  return LEAGUES.filter((l) => s >= l.min).reverse()[0];
+}
 
 export type WeekScore = {
   inputs: WeekInputs;
@@ -95,9 +101,9 @@ export function xpOf(weeks: WeekInputs[]): number {
 function leagueOf(scores: number[]): League | null {
   if (!scores.length) return null;
   const mean = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
-  const at = LEAGUES.filter((l) => mean >= l.min).length - 1;
-  const next = LEAGUES[at + 1];
-  return { name: LEAGUES[at].name, mean, next: next ? { name: next.name, gap: next.min - mean } : null };
+  const here = leagueFor(mean);
+  const next = LEAGUES[LEAGUES.indexOf(here) + 1];
+  return { name: here.name, mean, next: next ? { name: next.name, gap: next.min - mean } : null };
 }
 
 /** Score every week (oldest first) and play the game over the ranked ones. Rest weeks pause streaks. */
