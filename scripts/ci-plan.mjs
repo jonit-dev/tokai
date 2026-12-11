@@ -9,8 +9,11 @@
 //   2. A push to main is a merge commit whose exact merge already passed on its
 //      pull request: the same main and the same head make the same tree. The
 //      PR run records that with an artifact named after the main it merged
-//      onto (ci-verified-<sha>). A merge that changes Cargo.lock always builds,
-//      so main's Rust caches follow the dependencies.
+//      onto (ci-verified-<sha>). A merge that changes Cargo.lock or a workflow
+//      always builds: both change the Rust caches' keys, and only main's
+//      caches are read by every pull request.
+// The Monday run on main (schedule) and a run by hand always build: they
+// refresh main's caches after a new stable Rust and catch its new lints.
 // Anything else, or any doubt (no diff, an API error), builds.
 
 import { execFileSync } from "node:child_process";
@@ -35,12 +38,19 @@ export const verifiedName = (base) => `ci-verified-${base}`;
  * diff could be made) and, for a merge pushed to main, the URL of the PR run
  * that already passed with the same tree (null if none).
  */
+/** Changes that alter the Rust caches' keys: main has to build to save new ones. */
+const CACHE_KEYS = [/^src-tauri\/Cargo\.lock$/, /^\.github\/workflows\//];
+
 export function decide({ event, files, verifiedRun }) {
+  if (event === "schedule" || event === "workflow_dispatch") {
+    return { build: true, reason: "Scheduled or manual run of main: build, lint and test on every platform." };
+  }
   if (files === null) return { build: true, reason: "No diff to judge by: build, lint and test on every platform." };
   if (!needsBuild(files)) {
     return { build: false, reason: "Only docs, the site or Markdown changed: nothing to build." };
   }
-  if (event === "push" && verifiedRun && !files.includes("src-tauri/Cargo.lock")) {
+  const rekeys = files.some((file) => CACHE_KEYS.some((re) => re.test(file)));
+  if (event === "push" && verifiedRun && !rekeys) {
     return { build: false, reason: `This exact merge already passed on its pull request: ${verifiedRun}` };
   }
   return { build: true, reason: "Build, lint and test on every platform." };

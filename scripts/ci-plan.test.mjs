@@ -33,9 +33,16 @@ test("a merge to main that passed on its pull request is not built again", () =>
   assert.match(plan.reason, /already passed.*run\/1/);
 });
 
-test("unless it changes Cargo.lock, so main's caches follow the dependencies", () => {
-  const plan = decide({ event: "push", files: ["src-tauri/Cargo.lock"], verifiedRun: "https://x" });
-  assert.equal(plan.build, true);
+test("unless it changes Cargo.lock or a workflow, so main saves caches under the new keys", () => {
+  for (const file of ["src-tauri/Cargo.lock", ".github/workflows/ci.yml"]) {
+    assert.equal(decide({ event: "push", files: [file], verifiedRun: "https://x" }).build, true, file);
+  }
+});
+
+test("the weekly run and a run by hand always build, even with nothing changed", () => {
+  for (const event of ["schedule", "workflow_dispatch"]) {
+    assert.equal(decide({ event, files: ["README.md"], verifiedRun: "https://x" }).build, true, event);
+  }
 });
 
 test("a pull request always builds code, verified or not", () => {
