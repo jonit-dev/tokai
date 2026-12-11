@@ -21,8 +21,10 @@ use super::{Tokens, BUCKET_SECS};
 const CONTEXT_TARGET: [(&str, u64); 2] = [("claude", 400_000), ("codex", 300_000)];
 /// How far over its target a peak may go and still count as compacting on
 /// time: auto-compact runs after the turn that crosses the limit, so a
-/// session set to the target peaks a little over it (Codex at 300k: 300,241).
-const COMPACT_SLACK_PCT: u64 = 10;
+/// session set to the target peaks a little over it (Codex at 300k: 300,241,
+/// under 0.1%). Kept small: a wide margin hides sessions that never
+/// compacted (10% would pass a Claude session that peaked at 440k).
+const COMPACT_SLACK_PCT: u64 = 2;
 const CALLER_READS: u32 = 100;
 const WAKEUPS: u32 = 50;
 const TURNS_PER_PROMPT: u32 = 200;
@@ -256,7 +258,7 @@ mod tests {
         on_time.stats.peak_context = 300_241;
         on_time.stats.leaks.prompts = 1;
         let mut claude = file("claude", "/p/on-time.jsonl", &[T0]);
-        claude.stats.peak_context = 412_000;
+        claude.stats.peak_context = 404_000;
         claude.stats.leaks.prompts = 1;
         let (_, leaks, _) = summarize(&[on_time, claude], T0 - 3600, T0 + 3600);
         assert!(
@@ -264,12 +266,19 @@ mod tests {
             "flagged: {:?}",
             leaks.iter().map(|l| &l.path).collect::<Vec<_>>()
         );
+        // Past the margin it is late: a Claude session that peaked at 426k never compacted at 400k.
+        let mut late = file("claude", "/p/late.jsonl", &[T0]);
+        late.stats.peak_context = 426_000;
+        late.stats.leaks.prompts = 1;
+        let (_, leaks, _) = summarize(&[late], T0 - 3600, T0 + 3600);
+        assert_eq!(leaks.len(), 1);
+        assert_eq!(leaks[0].kinds, ["context"]);
     }
 
     #[test]
     fn sessions_are_flagged_with_the_token_furnace_thresholds() {
         let mut busy = file("codex", "/c/busy.jsonl", &[T0]);
-        busy.stats.peak_context = 330_001;
+        busy.stats.peak_context = 306_001;
         busy.stats.leaks.turns = 400;
         // No prompt events: the response-item count stands in.
         busy.stats.add_leaks(
