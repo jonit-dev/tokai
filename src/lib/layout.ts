@@ -141,24 +141,8 @@ export function pinnedFirst<T extends { id: AnalyticsSection }>(views: readonly 
 
 // ---- Card layout ----------------------------------------------------------
 
-export type CardId =
-  | "stats"
-  | "tokens"
-  | "share"
-  | "top-models"
-  | "heatmap"
-  | "limits-now"
-  | "burn"
-  | "weekly-quota"
-  | "active-agents"
-  | "agent-peaks"
-  | "models"
-  | "limits"
-  | "lb-standing"
-  | "lb-pace"
-  | "lb-clean"
-  | "lb-achievements"
-  | "lb-weeks";
+/** Every card id: the keys of `CARD_TITLES`. */
+export type CardId = keyof typeof CARD_TITLES;
 
 /** Full width above the columns, the left and right columns, full width below. */
 export type Lane = "top" | "left" | "right" | "bottom";
@@ -181,7 +165,7 @@ export const LANES: { id: Lane; label: string }[] = [
   { id: "bottom", label: "Bottom, full width" },
 ];
 
-export const CARD_TITLES: Record<CardId, string> = {
+export const CARD_TITLES = {
   stats: "Totals",
   tokens: "Tokens by day",
   share: "Share of tokens",
@@ -200,7 +184,7 @@ export const CARD_TITLES: Record<CardId, string> = {
   "lb-pace": "Pace",
   "lb-weeks": "Your weeks",
   "lb-achievements": "Achievements",
-};
+} as const;
 
 /** Cards that follow the range picker (Today, 7D, 30D). */
 export const RANGE_CARDS: ReadonlySet<CardId> = new Set([
