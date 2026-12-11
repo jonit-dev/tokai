@@ -19,6 +19,10 @@ use super::{Tokens, BUCKET_SECS};
 
 /// Token Furnace's compaction targets; `sessionFlags.ts` holds the same numbers.
 const CONTEXT_TARGET: [(&str, u64); 2] = [("claude", 400_000), ("codex", 300_000)];
+/// How far over its target a peak may go and still count as compacting on
+/// time: auto-compact runs after the turn that crosses the limit, so a
+/// session set to the target peaks a little over it (Codex at 300k: 300,241).
+const COMPACT_SLACK_PCT: u64 = 10;
 const CALLER_READS: u32 = 100;
 const WAKEUPS: u32 = 50;
 const TURNS_PER_PROMPT: u32 = 200;
@@ -161,7 +165,10 @@ fn flag(f: &FileStats) -> Option<LeakSession> {
         .find(|(source, _)| *source == f.source)
         .map(|(_, t)| *t);
     let kinds: Vec<&'static str> = [
-        ("context", target.is_some_and(|t| s.peak_context > t)),
+        (
+            "context",
+            target.is_some_and(|t| s.peak_context > t + t * COMPACT_SLACK_PCT / 100),
+        ),
         ("reads", leaks.reads >= CALLER_READS),
         ("wakeups", leaks.wakeups >= WAKEUPS),
         (
@@ -242,9 +249,27 @@ mod tests {
     }
 
     #[test]
+    fn a_session_that_compacts_at_its_limit_is_not_late() {
+        // Codex compacts after the turn that crosses its 300k limit, so a
+        // session that compacts on time still peaks a little over it (seen: 300,241).
+        let mut on_time = file("codex", "/c/on-time.jsonl", &[T0]);
+        on_time.stats.peak_context = 300_241;
+        on_time.stats.leaks.prompts = 1;
+        let mut claude = file("claude", "/p/on-time.jsonl", &[T0]);
+        claude.stats.peak_context = 412_000;
+        claude.stats.leaks.prompts = 1;
+        let (_, leaks, _) = summarize(&[on_time, claude], T0 - 3600, T0 + 3600);
+        assert!(
+            leaks.is_empty(),
+            "flagged: {:?}",
+            leaks.iter().map(|l| &l.path).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
     fn sessions_are_flagged_with_the_token_furnace_thresholds() {
         let mut busy = file("codex", "/c/busy.jsonl", &[T0]);
-        busy.stats.peak_context = 300_001;
+        busy.stats.peak_context = 330_001;
         busy.stats.leaks.turns = 400;
         // No prompt events: the response-item count stands in.
         busy.stats.add_leaks(
