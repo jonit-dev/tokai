@@ -27,16 +27,34 @@ permissions:
   pages: write
   id-token: write
 
+# A release event only relays (below), in its own group, so it never cancels
+# a deploy in progress, such as the one release.yml starts after publishing.
 concurrency:
-  group: pages
+  group: pages-${{ github.event_name == 'release' && 'relay' || 'deploy' }}
   cancel-in-progress: true
 
 jobs:
+  # A release event runs on its tag, and the github-pages environment deploys
+  # only from main ("Tag v1.9.0 is not allowed to deploy", 2026-12-11). So a
+  # published or edited release starts this workflow again on main, where the
+  # build reads the release's notes from GitHub.
+  relay:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Rebuild the site on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pages.yml --repo "${GITHUB_REPOSITORY}" --ref main
+
   # Two jobs, as in GitHub's Pages template: deploy-pages looks the uploaded
   # artifact up through the API, which can lag the upload by a moment. In one
   # job the lookup came half a second after the upload and found nothing
   # ("No artifacts named github-pages"), three of five pushes on 2026-12-10.
   build:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
