@@ -31,6 +31,29 @@ pub(crate) fn close_panel(app: AppHandle) -> Result<(), String> {
     }
 }
 
+/// Settings → Tray and startup.
+#[tauri::command]
+pub(crate) fn get_tray_settings(app: AppHandle) -> crate::tray::TraySettings {
+    crate::tray::tray_settings(&app)
+}
+
+/// Shows or removes the tray / menu-bar icon. Sync: tray and window work on the main thread.
+#[tauri::command]
+pub(crate) fn set_tray_icon(
+    app: AppHandle,
+    show: bool,
+) -> Result<crate::tray::TraySettings, String> {
+    crate::tray::set_show_icon(&app, show)
+}
+
+#[tauri::command]
+pub(crate) fn set_start_at_login(
+    app: AppHandle,
+    on: bool,
+) -> Result<crate::tray::TraySettings, String> {
+    crate::tray::set_start_at_login(&app, on)
+}
+
 /// Whether dismissing the panel hides it to a tray icon.
 #[tauri::command]
 pub(crate) fn tray_mode() -> bool {

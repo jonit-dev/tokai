@@ -6,10 +6,9 @@
 //! hidden window would have no way back. On Linux a background thread asks
 //! the session bus every few seconds, so turning a tray extension on or off
 //! takes effect without a restart, and the UI thread never waits on D-Bus.
+//! Settings can turn the icon off (`prefs.rs`): then Tokai acts as with no tray.
 
-use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
 
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
@@ -21,9 +20,13 @@ use tauri_plugin_notification::NotificationExt;
 
 use crate::window;
 
+mod prefs;
 mod rings;
 mod status;
 pub(crate) mod tip;
+pub(crate) use prefs::{
+    set_show_icon, set_start_at_login, settings as tray_settings, TraySettings,
+};
 pub(crate) use rings::{set_rings, Ring};
 pub(crate) use status::set_status;
 
@@ -105,17 +108,30 @@ fn watch_host(app: &AppHandle) {
         });
 }
 
-/// Every "Start at login" check item, one per tray menu (keyed by tray id), kept in step.
-static LOGIN_ITEMS: Mutex<BTreeMap<String, CheckMenuItem<Wry>>> = Mutex::new(BTreeMap::new());
-
-fn login_items() -> std::sync::MutexGuard<'static, BTreeMap<String, CheckMenuItem<Wry>>> {
-    LOGIN_ITEMS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+/// Builds the icon unless Settings turned it off, and starts watching for a
+/// tray host on Linux (once, whatever the setting, so turning it on later works).
+pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
+    #[cfg(target_os = "linux")]
+    watch_host(app);
+    if prefs::show_icon() {
+        build(app)?;
+    }
+    prefs::dock_policy(app);
+    log!(
+        "[tokai] tray icon {}; tray mode: {}",
+        if prefs::show_icon() {
+            "on"
+        } else {
+            "off (Settings)"
+        },
+        tray_mode()
+    );
+    Ok(())
 }
 
-/// The actions every tray menu ends with. Their clicks reach the one app-wide
-/// handler `setup` registers (Tauri runs each menu handler for every menu).
+/// The actions every tray menu ends with (the Tokai icon's and each ring's).
+/// Their clicks reach the one app-wide handler `build` registers (Tauri runs
+/// each menu handler for every menu).
 pub(super) fn actions_menu(app: &AppHandle, tray: &str) -> tauri::Result<Menu<Wry>> {
     let login_on = app.autolaunch().is_enabled().unwrap_or(false);
     let show = MenuItem::with_id(app, "show", "Show Tokai", true, None::<&str>)?;
@@ -136,13 +152,8 @@ pub(super) fn actions_menu(app: &AppHandle, tray: &str) -> tauri::Result<Menu<Wr
             &quit,
         ],
     )?;
-    login_items().insert(tray.to_string(), login);
+    prefs::keep_login_item(tray, login);
     Ok(menu)
-}
-
-/// Drops a removed tray's login item.
-pub(super) fn forget_menu(tray: &str) {
-    login_items().remove(tray);
 }
 
 /// A left click toggles the panel (Linux: the SNI Activate call).
@@ -157,7 +168,8 @@ pub(super) fn on_click(tray: &TrayIcon, event: &TrayIconEvent) {
     }
 }
 
-pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
+/// The tray icon and its menu. Runs at launch and again when Settings turns the icon back on.
+fn build(app: &AppHandle) -> tauri::Result<()> {
     let menu = actions_menu(app, TRAY_ID)?;
     #[cfg(target_os = "linux")]
     {
@@ -188,20 +200,8 @@ pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
                 let _ = app.emit("tray-open-analytics", ());
             }
             "login" => {
-                let autolaunch = app.autolaunch();
-                let on = autolaunch.is_enabled().unwrap_or(false);
-                let result = if on {
-                    autolaunch.disable()
-                } else {
-                    autolaunch.enable()
-                };
-                if let Err(err) = result {
-                    log!("[tokai] start at login: {err}");
-                }
-                let on = autolaunch.is_enabled().unwrap_or(false);
-                for item in login_items().values() {
-                    let _ = item.set_checked(on);
-                }
+                let on = app.autolaunch().is_enabled().unwrap_or(false);
+                let _ = prefs::set_start_at_login(app, !on);
             }
             "quit" => app.exit(0),
             _ => {}
@@ -212,11 +212,9 @@ pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
     match built {
         Ok(_) => {
             TRAY_BUILT.store(true, Ordering::SeqCst);
-            #[cfg(target_os = "linux")]
-            watch_host(app);
-            log!("[tokai] tray icon ready; tray mode: {}", tray_mode());
-            #[cfg(target_os = "macos")]
-            let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            // A rebuilt icon shows what the last refresh asked for, rings included.
+            status::reapply(app);
+            rings::reapply(app);
         }
         Err(err) => log!("[tokai] tray unavailable: {err}"),
     }

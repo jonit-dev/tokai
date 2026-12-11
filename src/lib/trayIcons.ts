@@ -2,8 +2,9 @@ import { createSignal } from "solid-js";
 import { LOGOS } from "../components/icons";
 import { getThemeById } from "./theme";
 import { type TrayRing, trayRings } from "./trayRings";
+import { trayStatus } from "./trayStatus";
 import type { UsageSnapshot } from "./types";
-import { setTrayRings } from "./windowMode";
+import { setTrayRings, setTrayStatus } from "./windowMode";
 
 // ---- Settings → Tray ------------------------------------------------------
 
@@ -156,8 +157,15 @@ function ringPixels(ring: TrayRing, themeId: string): number[] {
   return data ? Array.from(data) : [];
 }
 
+/** The tray for a complete snapshot: the Tokai icon's tooltip, menu line and dot, then the rings. */
+export function showTray(snapshot: UsageSnapshot, themeId: string): void {
+  const { tooltip, menu, warn } = trayStatus(snapshot);
+  void setTrayStatus(tooltip, menu, warn);
+  showTrayRings(snapshot, themeId);
+}
+
 /** Settings → Tray applied: a ring per kept tool, or none (the Tokai icon). Reads `trayPrefs`, so effects follow it; colors come from the theme. */
-export function showTrayRings(snapshot: UsageSnapshot, themeId: string): void {
+function showTrayRings(snapshot: UsageSnapshot, themeId: string): void {
   const prefs = trayPrefs();
   const rings = prefs.rings ? trayRings(snapshot, prefs.hidden, Date.now() / 1000) : [];
   void setTrayRings(

@@ -2,9 +2,9 @@
 // Assemble the GitHub Pages site into _site/: the page, the guide (site/docs/)
 // and the install scripts from site/, the README screenshots they show, and
 // the app icon (which the Linux installer also downloads). Run by the Pages workflow; run it locally
-// to preview: node scripts/build-site.mjs && npx serve _site
+// to preview: npm run site:demo && node scripts/build-site.mjs && npx serve _site
 
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 
 const out = "_site";
 rmSync(out, { recursive: true, force: true });
@@ -20,6 +20,10 @@ for (const shot of shots) {
   cpSync(`docs/screenshots/${shot}.png`, `${out}/img/${shot}.png`);
 }
 cpSync("src-tauri/icons/128x128@2x.png", `${out}/icon.png`);
+// The live demos (site/demo.js) run the app's web build on sample data from
+// demo/. The Pages workflow builds it from the latest release into _demo/;
+// locally: npm run site:demo. Without it the page keeps its screenshots.
+if (existsSync("_demo/index.html")) cpSync("_demo", `${out}/demo`, { recursive: true });
 // Serve files as they are; no Jekyll processing.
 writeFileSync(`${out}/.nojekyll`, "");
 

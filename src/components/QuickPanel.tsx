@@ -4,6 +4,7 @@ import type { SourceId, UsageSnapshot } from "../lib/types";
 import { API_SEPARATE, bottomRows, noFiguresNote, resetCaption, staleLabel, unavailableNote } from "../lib/usageRows";
 import { usageTone } from "../lib/usageTone";
 import { dragFromBar, fitPanelHeight, setPanelPinned, setPanelShape } from "../lib/windowMode";
+import AppName from "./AppName";
 import { ChartIcon, CloseIcon, ExternalIcon, ModelMark, PinIcon, RefreshIcon, ToolIcon } from "./icons";
 import ProgressBar from "./ProgressBar";
 import ToolWarning from "./ToolWarning";
@@ -477,7 +478,7 @@ export default function QuickPanel(props: QuickPanelProps) {
           <span class="panel__mark">
             <ChartIcon />
           </span>
-          <span class="panel__brand-name">tokai</span>
+          <AppName class="panel__brand-name" />
         </div>
         <div class="panel__actions" data-no-drag>
           <label class="panel__interval" title="How often usage refreshes">
@@ -593,7 +594,6 @@ export default function QuickPanel(props: QuickPanelProps) {
                   </span>
                 )}
               </Show>
-              <span class="panel__app-version">v{__APP_VERSION__}</span>
             </div>
           </div>
 

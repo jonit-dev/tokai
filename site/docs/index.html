@@ -99,7 +99,8 @@
               <li>The tray tooltip (Windows and macOS) has a line per tool with the same limit as its ring in the panel and when it resets, such as “Claude 42% · resets in 3d 4h”. Any other limit at 80% or more, such as a side pool, is named in parentheses: “Cursor 4% (Grok Bot weekly 94%)”. Windows keeps tooltips short, so with many tools the reset times go first, then the side limits' names (a count such as “(+2 ≥80%)” stays); every tool keeps its figure. A dot appears on the icon when any limit passes 80% (not on macOS). Linux trays show no tooltips, so on Linux the figures are the first, greyed-out entry of the tray menu, with every side limit named.</li>
               <li><strong>Without a tray</strong> (plain GNOME), clicking away minimizes the panel and the <strong>X</strong> quits Tokai.</li>
               <li><strong><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd></strong> shows or hides the panel where the desktop lets apps register shortcuts. On Wayland it is not registered: add a custom shortcut in your desktop's settings that runs <code>tokai --toggle</code>.</li>
-              <li><strong>Start at login</strong> is a checkbox in the tray menu. Tokai then starts quietly in the tray.</li>
+              <li><strong>Start at login</strong> is in <strong>Settings → Tray and startup</strong> and a checkbox in the tray menu; both stay in step. With a tray, Tokai then starts quietly there; without one, it opens the panel.</li>
+              <li>Rather not have the icon? Turn off <strong>Show Tokai in the tray</strong> (<strong>menu bar</strong> on macOS) in <strong>Settings → Tray and startup</strong>. Tokai then acts as on a desktop with no tray: clicking away minimizes the panel, the <strong>X</strong> quits, the shortcut still opens it, and on macOS the Dock icon comes back. Turn it on again any time, no restart needed.</li>
             </ul>
           </section>
         </section>
@@ -109,7 +110,7 @@
           <h2 id="panel-title">The quick panel<a class="anchor" href="#panel" aria-label="Link to this section">#</a></h2>
           <p>The panel sits in a corner of your screen. It answers one question: how much of each plan is left, and when does it come back?</p>
           <figure class="shot shot--narrow">
-            <img src="../img/panel.png" width="384" height="723" alt="The quick panel on the All tab: Claude, Codex and Cursor cards with their limits" loading="lazy">
+            <img src="../img/panel.png" width="384" height="784" alt="The quick panel on the All tab: Claude, Codex and Cursor cards with their limits" loading="lazy">
           </figure>
 
           <h3>Header</h3>
@@ -553,7 +554,7 @@ args = ["--mcp"]</pre>
         <section id="uninstall" aria-labelledby="uninstall-title">
           <h2 id="uninstall-title">Uninstall<a class="anchor" href="#uninstall" aria-label="Link to this section">#</a></h2>
           <ul>
-            <li><strong>macOS:</strong> turn off Start at login in the tray menu, then drag Tokai from Applications to the Trash.</li>
+            <li><strong>macOS:</strong> turn off Start at login (Settings → Tray and startup, or the tray menu), then drag Tokai from Applications to the Trash.</li>
             <li><strong>Windows:</strong> Settings → Apps → Installed apps → Tokai → Uninstall.</li>
             <li><strong>Linux:</strong> remove the <code>.deb</code> or <code>.rpm</code> with your package manager. For the script's AppImage install, it printed the exact command at the end; it removes <code>~/.local/share/tokai</code>, <code>~/.local/bin/tokai</code>, and the menu entry and icon.</li>
           </ul>

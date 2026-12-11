@@ -3,6 +3,8 @@
 //! is the item's tooltip) and the tool's limits atop its menu, greyed out.
 //!
 //! While any ring shows, the Tokai icon hides; an empty list brings it back.
+//! With the tray icon turned off in Settings (`prefs.rs`) no ring shows; the
+//! last rings come back when it is turned on.
 //! Runs on the main thread (a sync command), and touches a tray only when its
 //! picture or text changed: on Linux each new icon is a new file.
 
@@ -17,10 +19,10 @@ use tauri::{
     AppHandle, Wry,
 };
 
-use super::{actions_menu, forget_menu, on_click, tip, TRAY_ID};
+use super::{actions_menu, on_click, prefs, tip, TRAY_ID};
 
 /// A ring from the panel: RGBA pixels of a square icon, and its text.
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 pub(crate) struct Ring {
     /// The tool ("claude", "codex", …).
     id: String,
@@ -42,6 +44,8 @@ struct Shown {
 }
 
 static SHOWN: Mutex<BTreeMap<String, Shown>> = Mutex::new(BTreeMap::new());
+/// The rings the panel last sent, shown again when the tray icon comes back.
+static LAST: Mutex<Vec<Ring>> = Mutex::new(Vec::new());
 
 fn tray_id(tool: &str) -> String {
     format!("{TRAY_ID}-{tool}")
@@ -113,6 +117,28 @@ fn update(
 /// Shows exactly these rings, in this order of first appearance; an empty
 /// list removes them all and shows the Tokai icon again.
 pub(crate) fn set_rings(app: &AppHandle, rings: Vec<Ring>) {
+    lock(&LAST).clone_from(&rings);
+    apply(
+        app,
+        if prefs::show_icon() {
+            rings
+        } else {
+            Vec::new()
+        },
+    );
+}
+
+/// The last rings again: the tray icon setting changed, or the icon was rebuilt.
+pub(super) fn reapply(app: &AppHandle) {
+    let rings = lock(&LAST).clone();
+    set_rings(app, rings);
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn apply(app: &AppHandle, rings: Vec<Ring>) {
     tip::set_cards(
         app,
         rings
@@ -120,15 +146,13 @@ pub(crate) fn set_rings(app: &AppHandle, rings: Vec<Ring>) {
             .map(|r| (tray_id(&r.id), r.tip.clone()))
             .collect(),
     );
-    let mut shown = SHOWN
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut shown = lock(&SHOWN);
     shown.retain(|tool, _| {
         let keep = rings.iter().any(|r| &r.id == tool);
         if !keep {
             let id = tray_id(tool);
             tip::forget(app, &id.as_str().into());
-            forget_menu(&id);
+            prefs::forget_login_item(&id);
             let _ = app.remove_tray_by_id(&id);
         }
         keep

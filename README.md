@@ -135,10 +135,12 @@ Below the settings, **Active sessions** lists the warnings on sessions running n
 Where your desktop has a tray (Windows, the macOS menu bar, KDE, XFCE, Cinnamon, Ubuntu, or GNOME with the AppIndicator extension), Tokai lives there:
 
 - Clicking away or the panel's **X** hides it to the tray. The tray menu has **Show Tokai, Refresh now, Open Analytics, Start at login** and **Quit**.
-- The icon's tooltip shows each tool's highest use, and a small dot appears when a limit passes 80%.
+- The icon's tooltip (Windows, macOS) has a line per tool with its reset time; on Linux the same figures are the first line of the tray menu. A small dot appears when a limit passes 80%.
 - On macOS there is no Dock icon.
 
 Without a tray (plain GNOME), clicking away minimizes the panel to the dock and the **X** quits.
+
+Rather not have the icon? Turn off **Show Tokai in the tray** (menu bar on macOS) in **Settings → Tray and startup**. Tokai then behaves as with no tray: clicking away minimizes, the **X** quits, the shortcut still opens it, and on macOS the Dock icon comes back. Turning it on again needs no restart.
 
 ### Notifications
 
@@ -204,7 +206,7 @@ Where each sign-in and log is read on Linux, macOS and Windows: [docs/platforms.
 - **Undo an Auto Fix.** Copy the `.tokai-backup` file back over the original.
 - **No tray icon on GNOME.** Install or enable the AppIndicator extension; Tokai switches to the tray without a restart.
 - **A keyboard shortcut** (`Ctrl+Shift+U`) toggles the panel where the desktop allows app shortcuts. On GNOME Wayland, add a custom shortcut in Settings that runs `tokai --toggle`.
-- **Start at login** is in the tray menu.
+- **Start at login** is in **Settings → Tray and startup** and in the tray menu. With the icon on, Tokai starts quietly in the tray; without one, it opens the panel.
 
 ## Uninstall
 
@@ -251,7 +253,7 @@ On Linux the app runs through XWayland by default (`GDK_BACKEND=x11,wayland`, un
 | `src-tauri/src/mcp.rs` | `tokai --mcp`: the read-only MCP server |
 | `src/components/`, `src/features/` | The panel, Analytics, Checkup, Sources and Settings (SolidJS) |
 | `src/mocks/` | Sample data for the browser preview |
-| `site/` | The download page, the guide (`site/docs/`) and install scripts (GitHub Pages) |
+| `site/` | The download page (with live demos of the app on sample data, `site/demo.js`), the guide (`site/docs/`) and install scripts (GitHub Pages) |
 
 ## Preview with sample data
 

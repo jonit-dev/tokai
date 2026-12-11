@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import AnalyticsTitlebarButtons, { BackToPanel } from "../../components/AnalyticsTitlebarButtons";
+import AppName from "../../components/AppName";
 import { ChartIcon, RefreshIcon } from "../../components/icons";
 import { checkupPending, getCheckup } from "../../lib/checkup";
 import {
@@ -171,7 +172,7 @@ export default function AnalyticsView(props: AnalyticsViewProps) {
           <span class="analytics__brand-mark">
             <ChartIcon />
           </span>
-          <span>tokai</span>
+          <AppName />
         </div>
 
         <nav class="analytics__nav" aria-label="Primary">

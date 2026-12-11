@@ -12,8 +12,7 @@ import {
   getThemeById,
   storeAppearance,
 } from "./lib/theme";
-import { showTrayRings } from "./lib/trayIcons";
-import { trayStatus } from "./lib/trayStatus";
+import { showTray } from "./lib/trayIcons";
 import type { AppView, UsageSnapshot } from "./lib/types";
 import {
   checkingSnapshot,
@@ -26,14 +25,7 @@ import {
   saveSnapshot,
 } from "./lib/usage";
 import { expirePending, keepLastFigures } from "./lib/usageRows";
-import {
-  closePanel,
-  enterAnalyticsMode,
-  enterPanelMode,
-  getTrayMode,
-  setTrayStatus,
-  whenShown,
-} from "./lib/windowMode";
+import { closePanel, enterAnalyticsMode, enterPanelMode, getTrayMode, whenShown } from "./lib/windowMode";
 import "./styles/tokens.css";
 import "./styles/panel.css";
 import "./styles/analytics.css";
@@ -143,8 +135,8 @@ export default function App() {
     });
   });
 
-  // Tray mode: the X hides to the tray instead of quitting. Re-checked when
-  // the window gains focus, since a tray extension can be turned on or off.
+  // Tray mode: the X hides to the tray instead of quitting. Re-checked on focus (a tray
+  // extension can come and go) and when Settings turns the icon on or off.
   const [trayMode, setTrayMode] = createSignal(false);
   onMount(() => {
     const check = () => void getTrayMode().then(setTrayMode);
@@ -155,17 +147,16 @@ export default function App() {
     const stops = [
       listen("tray-refresh", () => void refreshSnapshot()),
       listen("tray-open-analytics", () => void openAnalytics()),
+      listen("tray-mode-changed", check),
     ];
     onCleanup(() => stops.forEach((stop) => void stop.then((unlisten) => unlisten())));
   });
 
-  // The tray tooltip follows each complete snapshot.
+  // The tray tooltip, status line, dot and rings follow each complete snapshot.
   createEffect(() => {
     const current = snapshot();
     if (current.pending?.length || !current.providers.length || isBrowserPreview) return;
-    const { tooltip, menu, warn } = trayStatus(current);
-    void setTrayStatus(tooltip, menu, warn);
-    showTrayRings(current, themeId());
+    showTray(current, themeId());
   });
 
   createEffect(() => {
