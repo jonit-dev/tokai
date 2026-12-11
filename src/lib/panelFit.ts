@@ -1,0 +1,69 @@
+import { onCleanup, onMount } from "solid-js";
+import { fitPanelHeight, setPanelShape } from "./windowMode";
+
+/** Panel-sized views mounted now; the page sizes to content while any is. */
+let mounted = 0;
+
+/**
+ * Sizes the panel window to a panel element (the quick panel, or a view that
+ * takes its place: an update, What's new) and rounds the window's outside
+ * corners to match it (Linux; a no-op elsewhere). Refits on every resize of
+ * the element; returns the fit for changes it should not wait for.
+ */
+export function createPanelFit(element: () => HTMLElement | undefined): () => void {
+  let lastHeight = 0;
+  let lastShape = "";
+
+  function syncShape(el: HTMLElement, style: CSSStyleDeclaration) {
+    const box = el.getBoundingClientRect();
+    const rect = {
+      x: Math.round(box.left),
+      y: Math.round(box.top),
+      width: Math.round(box.width),
+      height: Math.round(box.height),
+      radius: parseFloat(style.borderTopLeftRadius) || 0,
+    };
+    const key = JSON.stringify(rect);
+    if (rect.width <= 0 || rect.height <= 0 || key === lastShape) return;
+    lastShape = key;
+    void setPanelShape(rect);
+  }
+
+  function fit() {
+    const el = element();
+    if (!el?.isConnected) return; // a fit queued before another view replaced this one
+    const style = getComputedStyle(el);
+    syncShape(el, style);
+    const marginY = (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
+    // offsetHeight = content + padding + border; margins sit outside and must
+    // be counted or the opaque window clips the rounded bottom edge.
+    const height = Math.ceil(el.offsetHeight + marginY + 10);
+    if (!(height > 0) || height === lastHeight) return;
+    lastHeight = height;
+    void fitPanelHeight(height);
+  }
+
+  onMount(() => {
+    mounted++;
+    document.documentElement.classList.add("tokai-panel-mode");
+    fit();
+    requestAnimationFrame(() => {
+      fit();
+      requestAnimationFrame(fit);
+    });
+    let timer = 0;
+    const observer = new ResizeObserver(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(fit, 16);
+    });
+    const el = element();
+    if (el) observer.observe(el);
+    onCleanup(() => {
+      window.clearTimeout(timer);
+      observer.disconnect();
+      if (--mounted === 0) document.documentElement.classList.remove("tokai-panel-mode");
+    });
+  });
+
+  return fit;
+}

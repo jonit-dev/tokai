@@ -3,7 +3,9 @@ name: Pages
 # Publishes the download page and the install scripts to
 # https://rsaz.github.io/tokai/ whenever they change on main, and after each
 # release (release.yml starts it), so the page's live demo runs what people
-# download.
+# download. What's new (site/whats-new/) lists every release's notes, so it is
+# also rebuilt when a release's notes are edited: the hand-written "What's new
+# in X.Y.Z" goes on after publishing, and the app links here until it does.
 
 on:
   push:
@@ -13,7 +15,11 @@ on:
       - "docs/screenshots/**"
       - "scripts/build-site.mjs"
       - "src-tauri/icons/**"
+      - "src/lib/releaseNotes.ts"
+      - "scripts/release-page.mjs"
       - ".github/workflows/pages.yml"
+  release:
+    types: [published, edited]
   workflow_dispatch:
 
 permissions:
@@ -52,6 +58,8 @@ jobs:
           npm ci --no-audit --no-fund
           npx vite build --base ./ --outDir "$GITHUB_WORKSPACE/_demo" --emptyOutDir
       - run: node scripts/build-site.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

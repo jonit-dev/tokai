@@ -9,6 +9,7 @@ import LayoutSection from "./LayoutSection";
 import NotificationsSection from "./NotificationsSection";
 import ThemePicker from "./ThemePicker";
 import TraySection from "./TraySection";
+import UpdatesSection from "./UpdatesSection";
 
 type RefreshOption = { ms: number; label: string };
 
@@ -179,6 +180,8 @@ export default function SettingsPane(props: {
 
       <ConsoleSpendSection />
 
+      <UpdatesSection />
+
       <section class="card settings-section">
         <h2 class="card__title">Your data</h2>
         <ul class="settings-facts">
@@ -189,7 +192,8 @@ export default function SettingsPane(props: {
           <li>
             Logs on this computer are read in place. Nothing is uploaded; the only requests are to each tool's own usage
             service, plus the public reset feed at agentresets.com when its alerts are on, your ntfy or Telegram channel
-            when you switch one on, and Anthropic's Cost Analytics when you save a Console Admin key.
+            when you switch one on, Anthropic's Cost Analytics when you save a Console Admin key, and GitHub for Tokai's
+            own updates and release notes (Settings → Updates).
           </li>
           <li>
             Its own cache (the last live Claude reading and the token-history index) is in <code>{cacheFolder()}</code>.

@@ -2,8 +2,10 @@ import { listen } from "@tauri-apps/api/event";
 import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
 import QuickPanel from "./components/QuickPanel";
 import AnalyticsView from "./features/analytics/AnalyticsView";
+import { PanelOrTakeover, TakeoverDialog } from "./features/updates/Takeover";
 import { createReadableFloor } from "./lib/backdrop";
 import { readStartView, resolveStartView } from "./lib/layout";
+import { openWhatsNewAtLaunch, startUpdates } from "./lib/takeover";
 import {
   type Appearance,
   applyTheme,
@@ -52,12 +54,23 @@ function readRefreshInterval(): number {
   return DEFAULT_REFRESH_MS;
 }
 
+function storeRefreshInterval(ms: number): void {
+  try {
+    localStorage.setItem(REFRESH_INTERVAL_KEY, String(ms));
+  } catch {
+    // ignore quota / private mode
+  }
+}
+
 // A pinned Analytics view opens Analytics at launch, so the panel never
 // mounts (its late height fits would shrink the Analytics window).
 // Browser preview only: `?view=analytics` opens Analytics directly.
 const startsInAnalytics =
   resolveStartView(readStartView()).window === "analytics" ||
   (isBrowserPreview && new URLSearchParams(window.location.search).get("view") === "analytics");
+
+// The first launch after an update opens on What's new (before the panel ever shows).
+openWhatsNewAtLaunch(savedSnapshot() !== null);
 
 export default function App() {
   const [themeId, setThemeId] = createSignal(getStoredThemeId());
@@ -127,6 +140,7 @@ export default function App() {
       if (firstRun && !haveLiveSnapshot && refreshInFlight && !refreshCancelled) setSnapshot(partial);
     });
     void refreshSnapshot();
+    onCleanup(startUpdates());
     // Rust shows the panel's window at launch: give it Analytics' size.
     if (startsInAnalytics && !isBrowserPreview) whenShown(() => view() === "analytics" && enterAnalyticsMode());
     onCleanup(() => {
@@ -167,11 +181,7 @@ export default function App() {
 
   function handleRefreshInterval(ms: number) {
     setRefreshMs(ms);
-    try {
-      localStorage.setItem(REFRESH_INTERVAL_KEY, String(ms));
-    } catch {
-      // ignore quota / private mode
-    }
+    storeRefreshInterval(ms);
   }
 
   function handleThemeChange(nextId: string) {
@@ -199,20 +209,22 @@ export default function App() {
     <Show
       when={view() === "analytics"}
       fallback={
-        <QuickPanel
-          snapshot={snapshot()}
-          firstRun={firstRun}
-          savedAt={savedAt()}
-          refreshFailed={refreshFailed()}
-          refreshing={refreshing()}
-          refreshMs={refreshMs()}
-          refreshOptions={REFRESH_OPTIONS}
-          onRefreshInterval={handleRefreshInterval}
-          onRefresh={() => void refreshSnapshot()}
-          onOpenAnalytics={() => void openAnalytics()}
-          trayMode={trayMode()}
-          onClose={() => void closePanel()}
-        />
+        <PanelOrTakeover>
+          <QuickPanel
+            snapshot={snapshot()}
+            firstRun={firstRun}
+            savedAt={savedAt()}
+            refreshFailed={refreshFailed()}
+            refreshing={refreshing()}
+            refreshMs={refreshMs()}
+            refreshOptions={REFRESH_OPTIONS}
+            onRefreshInterval={handleRefreshInterval}
+            onRefresh={() => void refreshSnapshot()}
+            onOpenAnalytics={() => void openAnalytics()}
+            trayMode={trayMode()}
+            onClose={() => void closePanel()}
+          />
+        </PanelOrTakeover>
       }
     >
       <AnalyticsView
@@ -228,6 +240,7 @@ export default function App() {
         onRefresh={() => refreshSnapshot()}
         onBackToPanel={() => void backToPanel()}
       />
+      <TakeoverDialog />
     </Show>
   );
 }
