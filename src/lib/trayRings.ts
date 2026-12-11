@@ -17,7 +17,7 @@ export type TrayRing = {
   budget: number | null;
   /** Past today's budget, or a whole-tool limit is spent: the red "!" badge. */
   alert: boolean;
-  /** Red past the budget or with a spent limit, amber from 80% used, else green. */
+  /** Red past today's budget or with a spent limit, amber above the even pace now or from 80% used, else green. */
   tone: Tone;
   /** The tool's row in the hover card, after its name: "over today's budget (Weekly 62% of 43%)". */
   summary: string;
@@ -44,11 +44,16 @@ const DOT: Record<Tone, string> = { good: "🟢", warn: "🟡", bad: "🔴" };
  * allows 3/7 = 43%. Null for windows shorter than a day (no daily budget).
  */
 export function dayBudget(limit: UsageLimit, now: number): number | null {
-  if (!limit.resetsAt || !limit.windowSecs || limit.windowSecs < DAY) return null;
   const midnight = new Date(now * 1000);
   midnight.setHours(24, 0, 0, 0);
+  return evenShare(limit, midnight.getTime() / 1000);
+}
+
+/** The share an even pace reaches at `at` (capped at the reset); null for windows under a day. */
+function evenShare(limit: UsageLimit, at: number): number | null {
+  if (!limit.resetsAt || !limit.windowSecs || limit.windowSecs < DAY) return null;
   const start = limit.resetsAt - limit.windowSecs;
-  const until = Math.min(midnight.getTime() / 1000, limit.resetsAt);
+  const until = Math.min(at, limit.resetsAt);
   return Math.round(Math.min(Math.max((until - start) / limit.windowSecs, 0), 1) * 100);
 }
 
@@ -64,12 +69,24 @@ const pct = (n: number) => `${Math.round(n)}%`;
 
 const known = (l: UsageLimit) => !!l.resetsIn && l.resetsIn !== "unknown" && l.resetsIn !== "n/a";
 
-/** The status after the tool's name: "burning too fast (Weekly 62%, today's budget 43%)". */
-function summaryOf(ring: UsageLimit, budget: number | null, spent: UsageLimit | undefined): string {
+/**
+ * The status after the tool's name: "burning too fast (Weekly 62%, today's budget 43%)"
+ * past today's budget, "above pace (Weekly 40%, pace now 36%, today's budget 43%)"
+ * past the even pace now, else "on budget (…)".
+ */
+function summaryOf(
+  ring: UsageLimit,
+  budget: number | null,
+  pace: number | null,
+  spent: UsageLimit | undefined,
+): string {
   if (spent) return `${spent.label} reached${known(spent) ? ` — back in ${spent.resetsIn}` : ""}`;
   const share = `${ring.label} ${pct(ring.usedPercent)}`;
   if (budget === null) return share;
-  return `${ring.usedPercent > budget ? "burning too fast" : "on budget"} (${share}, today's budget ${budget}%)`;
+  if (ring.usedPercent > budget) return `burning too fast (${share}, today's budget ${budget}%)`;
+  if (pace !== null && ring.usedPercent > pace)
+    return `above pace (${share}, pace now ${pace}%, today's budget ${budget}%)`;
+  return `on budget (${share}, today's budget ${budget}%)`;
 }
 
 /** The menu's second line: "Weekly 62% · today's budget 43% · resets in 4d 2h". */
@@ -92,7 +109,7 @@ const limitRow = (l: UsageLimit) => ({
 function tipOf(name: string, alert: boolean, tone: Tone, summary: string, limits: UsageLimit[]): TrayTip {
   const title = alert ? `Tokai: ${name} alert` : `Tokai: ${name}`;
   const rows = [{ tone, text: summary.charAt(0).toUpperCase() + summary.slice(1) }, ...limits.map(limitRow)];
-  const text = [`${alert ? "⚠️" : "✅"} ${title}`, ...rows.map((r) => `${DOT[r.tone]} ${r.text}`)].join("\n");
+  const text = [`${tone === "good" ? "✅" : "⚠️"} ${title}`, ...rows.map((r) => `${DOT[r.tone]} ${r.text}`)].join("\n");
   return { title, alert, rows, text };
 }
 
@@ -103,9 +120,11 @@ export function trayRing(provider: ProviderUsage, now: number): TrayRing | null 
   if (!ring) return null;
   const budget = dayBudget(ring, now);
   const over = budget !== null && ring.usedPercent > budget;
+  const pace = evenShare(ring, now);
+  const ahead = pace !== null && ring.usedPercent > pace;
   const spent = provider.limits.find((l) => !isMoney(l) && l.usedPercent >= 100 && (!l.resetsAt || l.resetsAt > now));
-  const summary = summaryOf(ring, budget, spent);
-  const tone: Tone = spent || over ? "bad" : ring.usedPercent >= 80 ? "warn" : "good";
+  const summary = summaryOf(ring, budget, pace, spent);
+  const tone: Tone = spent || over ? "bad" : ahead || ring.usedPercent >= 80 ? "warn" : "good";
   const rest = provider.limits.filter((l) => l !== ring && !isMoney(l)).sort((a, b) => b.usedPercent - a.usedPercent);
   const others = rest.map((l) => `${l.label} ${pct(l.usedPercent)}`);
   const alert = over || !!spent;

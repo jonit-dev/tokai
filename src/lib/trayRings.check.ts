@@ -42,6 +42,18 @@ assert(dayBudget(limit("5-hour", 10, 0.1, 5 * 3600), noon) === null, "a 5-hour w
   assert(r?.lines[2] === "5-hour 70%", `other limits follow: ${r?.lines[2]}`);
 }
 
+// Above the even pace now (noon of day 3: 36%) but under today's budget (43%): amber, no badge.
+{
+  const r = trayRing(tool("agy", "Antigravity", [limit("Gemini weekly", 40, 3)]), noon);
+  assert(r?.tone === "warn" && !r.alert, `above pace: ${JSON.stringify(r)}`);
+  assert(
+    r?.summary === "above pace (Gemini weekly 40%, pace now 36%, today's budget 43%)",
+    `above pace summary: ${r?.summary}`,
+  );
+  assert(r?.tip.rows[0].tone === "warn", `above pace card row: ${JSON.stringify(r?.tip.rows[0])}`);
+  assert(r?.tip.text.startsWith("⚠️ Tokai: Antigravity\n🟡 Above pace"), `above pace text: ${r?.tip.text}`);
+}
+
 // Over budget: badge, and the title says so.
 {
   const r = trayRing(tool("codex", "Codex", [limit("Weekly limit", 60, 3)]), noon);
