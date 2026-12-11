@@ -29,6 +29,21 @@
   --tokai-mono: "IBM Plex Mono", "JetBrains Mono", "Cascadia Code", monospace;
 }
 
+/* Series colors: validated for every dark theme surface (dataviz validator, adjacent CVD ΔE 12.8,
+   normal-vision ΔE 19.4). Color follows the source. Order: Claude, Codex, Cursor, OpenCode,
+   Antigravity. */
+:root {
+  --series-claude: #e76624;
+  --series-codex: #00a888;
+  --series-cursor: #338ced;
+  --series-opencode: #aba232;
+  --series-agy: #ac61cb;
+  /* A tool whose limits are drawn one by one (Cursor): its second and third line. With the
+     Cursor's blue, all pairs pass on every theme (worst CVD ΔE 10.1, normal-vision ΔE 28.5). */
+  --series-limit-2: #e24d8b;
+  --series-limit-3: #0aac23;
+}
+
 *,
 *::before,
 *::after {

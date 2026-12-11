@@ -418,16 +418,6 @@
   }
 }
 
-/* ---- Series colors: validated for every dark theme surface (dataviz validator,
-   adjacent CVD ΔE 12.8, normal-vision ΔE 19.4). Color follows the source. Order: Claude, Codex,
-   Cursor, OpenCode, Antigravity. ---- */
-.analytics {
-  --series-claude: #e76624;
-  --series-codex: #00a888;
-  --series-cursor: #338ced;
-  --series-opencode: #aba232;
-  --series-agy: #ac61cb;
-}
 .series-claude {
   background: var(--series-claude);
 }

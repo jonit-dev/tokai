@@ -4,7 +4,7 @@ import type { HourBucket, ProviderUsage, SourceId, UsageHistory } from "../../li
 import ActiveAgents from "./ActiveAgents";
 import AgentPeaks from "./AgentPeaks";
 import BurnGauge from "./BurnGauge";
-import { limitColor, limitName, when } from "./liveShared";
+import { limitColor, limitName, overlaps, when, windowMates } from "./liveShared";
 import "../../styles/live.css";
 
 /** Most day lines the quota chart draws (a monthly plan spans a month). */
@@ -61,6 +61,99 @@ type Line = {
   runsOutAt: number | null;
 };
 
+/** A line's place among the lines drawn on the same pixels: `at` of `size`. */
+type Place = { size: number; at: number };
+const placeIn = (group: number[], i: number): Place => ({ size: group.length, at: group.indexOf(i) });
+
+/** On a shared line each limit keeps every nth dash of `dash` px, `gap` px apart. */
+const stripe = (place: Place, dash: number, gap: number) =>
+  place.size > 1
+    ? {
+        "stroke-dasharray": `${dash} ${(dash + gap) * place.size - dash}`,
+        "stroke-dashoffset": `${-(dash + gap) * place.at}`,
+      }
+    : undefined;
+
+/** One limit on the chart: even pace, measured curve, projection with its end tick, and the dot at now. */
+function QuotaLine(props: {
+  line: Line;
+  color: string;
+  /** Among the limits on the very same line, and among those on the same window (one even-pace line). */
+  shared: Place;
+  mate: Place;
+  now: number;
+  x: (t: number) => number;
+  y: (pct: number) => number;
+}) {
+  const used = () => props.line.weekly.limit.usedPercent;
+  const path = (points: [number, number][]) =>
+    points.map(([t, pct], i) => `${i ? "L" : "M"}${props.x(t).toFixed(1)} ${props.y(pct).toFixed(1)}`).join(" ");
+  // A shared end tick is cut in slices, one per limit.
+  const tickY = (slice: number) => props.y(props.line.endPct) - 5 + (10 * slice) / props.shared.size;
+  return (
+    <g style={{ color: props.color }}>
+      <path
+        class="quota__even"
+        style={stripe(props.mate, 10, 0)}
+        d={path([
+          [props.line.weekly.start, 0],
+          [props.line.weekly.end, 100],
+        ])}
+      />
+      <Show when={props.line.curve}>
+        {(curve) => <path class="quota__curve" d={path(curve().map((p) => [p.t, p.pct]))} />}
+      </Show>
+      <Show when={props.line.endAt}>
+        {(end) => (
+          <>
+            <path
+              class="quota__projection"
+              style={stripe(props.shared, 5, 4)}
+              d={path([
+                [props.now, used()],
+                [end(), props.line.endPct],
+              ])}
+            />
+            <line
+              class="quota__end"
+              x1={props.x(end())}
+              x2={props.x(end())}
+              y1={tickY(props.shared.at)}
+              y2={tickY(props.shared.at + 1)}
+            />
+          </>
+        )}
+      </Show>
+      {/* The first limit on a point keeps the dot; each next one is a ring around it. */}
+      <circle
+        class={`quota__dot${props.shared.at > 0 ? " quota__dot--ring" : ""}`}
+        cx={props.x(props.now)}
+        cy={props.y(used())}
+        r={4 + 3 * props.shared.at}
+      />
+    </g>
+  );
+}
+
+function LegendRow(props: { line: Line; color: string; sharedWith: string[] }) {
+  return (
+    <li classList={{ "is-shared": props.sharedWith.length > 0 }}>
+      <span class="quota__swatch" style={{ background: props.color }} />
+      <strong>{limitName(props.line.weekly)}</strong> {props.line.weekly.limit.usedPercent}% ·{" "}
+      {props.line.runsOutAt ? `runs out ${when(props.line.runsOutAt)}` : `resets ${when(props.line.weekly.end)}`}
+      <Show when={props.line.weekly.meterOnly}>
+        <span class="quota__note"> · estimated from the meter</span>
+      </Show>
+      <Show when={!props.line.curve && !props.line.weekly.meterOnly}>
+        <span class="quota__note"> · no measured tokens this week</span>
+      </Show>
+      <Show when={props.sharedWith.length}>
+        <span class="quota__note quota__note--shared"> · same line as {props.sharedWith.join(" and ")}</span>
+      </Show>
+    </li>
+  );
+}
+
 function WeeklyQuota(props: { weeklies: Weekly[]; buckets: HourBucket[]; now: number }) {
   const lines = createMemo<Line[]>(() =>
     props.weeklies.map((weekly) => {
@@ -77,6 +170,17 @@ function WeeklyQuota(props: { weeklies: Weekly[]; buckets: HourBucket[]; now: nu
       };
     }),
   );
+  // Limits drawn on the same pixels (two Cursor pools at 2%): striped in each color, and named in the legend.
+  const groups = createMemo(() => overlaps(lines()));
+  const mates = createMemo(() => windowMates(lines()));
+  /** "Other models" beside a line of the same tool, "Codex" beside another tool's. */
+  const sharedWith = (i: number) =>
+    groups()
+      [i].filter((j) => j !== i)
+      .map((j) => {
+        const [mine, other] = [lines()[i].weekly, lines()[j].weekly];
+        return mine.source === other.source ? other.limit.label : limitName(other);
+      });
   const span = createMemo(() => ({
     from: Math.min(...props.weeklies.map((w) => w.start)),
     to: Math.max(...props.weeklies.map((w) => w.end)),
@@ -97,8 +201,6 @@ function WeeklyQuota(props: { weeklies: Weekly[]; buckets: HourBucket[]; now: nu
   const labelEvery = () => Math.ceil(days().length / MAX_DAY_LABELS);
   const dayLabel = (t: number) =>
     new Date(t * 1000).toLocaleDateString(undefined, { weekday: "short", day: "numeric" });
-  const path = (points: [number, number][]) =>
-    points.map(([t, pct], i) => `${i ? "L" : "M"}${x(t).toFixed(1)} ${y(pct).toFixed(1)}`).join(" ");
 
   return (
     <>
@@ -139,61 +241,23 @@ function WeeklyQuota(props: { weeklies: Weekly[]; buckets: HourBucket[]; now: nu
           </For>
           <line class="quota__now" x1={x(props.now)} x2={x(props.now)} y1={C.t} y2={C.h - C.b} />
           <For each={lines()}>
-            {(line, i) => {
-              const color = limitColor(props.weeklies, i());
-              const used = line.weekly.limit.usedPercent;
-              return (
-                <g style={{ color }}>
-                  <path
-                    class="quota__even"
-                    d={path([
-                      [line.weekly.start, 0],
-                      [line.weekly.end, 100],
-                    ])}
-                  />
-                  <Show when={line.curve}>
-                    {(curve) => <path class="quota__curve" d={path(curve().map((p) => [p.t, p.pct]))} />}
-                  </Show>
-                  <Show when={line.endAt}>
-                    {(end) => (
-                      <>
-                        <path
-                          class="quota__projection"
-                          d={path([
-                            [props.now, used],
-                            [end(), line.endPct],
-                          ])}
-                        />
-                        <line
-                          class="quota__end"
-                          x1={x(end())}
-                          x2={x(end())}
-                          y1={y(line.endPct) - 5}
-                          y2={y(line.endPct) + 5}
-                        />
-                      </>
-                    )}
-                  </Show>
-                  <circle class="quota__dot" cx={x(props.now)} cy={y(used)} r="4" />
-                </g>
-              );
-            }}
+            {(line, i) => (
+              <QuotaLine
+                line={line}
+                color={limitColor(props.weeklies, i())}
+                shared={placeIn(groups()[i()], i())}
+                mate={placeIn(mates()[i()], i())}
+                now={props.now}
+                x={x}
+                y={y}
+              />
+            )}
           </For>
         </svg>
         <ul class="quota__legend">
           <For each={lines()}>
             {(line, i) => (
-              <li>
-                <span class="quota__swatch" style={{ background: limitColor(props.weeklies, i()) }} />
-                <strong>{limitName(line.weekly)}</strong> {line.weekly.limit.usedPercent}% ·{" "}
-                {line.runsOutAt ? `runs out ${when(line.runsOutAt)}` : `resets ${when(line.weekly.end)}`}
-                <Show when={line.weekly.meterOnly}>
-                  <span class="quota__note"> · estimated from the meter</span>
-                </Show>
-                <Show when={!line.curve && !line.weekly.meterOnly}>
-                  <span class="quota__note"> · no measured tokens this week</span>
-                </Show>
-              </li>
+              <LegendRow line={line} color={limitColor(props.weeklies, i())} sharedWith={sharedWith(i())} />
             )}
           </For>
         </ul>
