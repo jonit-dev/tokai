@@ -61,6 +61,7 @@ impl SessionStats {
         }
         self.last_at = self.last_at.max(at);
         // ponytail: Anthropic's price ratios for every model; per-model prices if shares look off.
+        // The Leaderboard repeats these ratios in src/lib/leaderboard.ts (`priceWeight`): keep both in step.
         self.weight += tokens.input as f64
             + tokens.cache_write as f64 * 1.25
             + tokens.cache_read as f64 * 0.1

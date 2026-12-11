@@ -4,6 +4,7 @@ import QuickPanel from "./components/QuickPanel";
 import AnalyticsView from "./features/analytics/AnalyticsView";
 import { createReadableFloor } from "./lib/backdrop";
 import { readStartView, resolveStartView } from "./lib/layout";
+import { recordReadings } from "./lib/leaderboard";
 import {
   type Appearance,
   applyTheme,
@@ -87,6 +88,7 @@ export default function App() {
     setSavedAt(null);
     setRefreshFailed(false);
     saveSnapshot(merged);
+    recordReadings(merged.providers, localStorage); // Leaderboard: each weekly window's last reading
   }
 
   async function refreshSnapshot() {
