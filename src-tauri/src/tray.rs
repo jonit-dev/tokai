@@ -35,6 +35,7 @@ const TRAY_ID: &str = "tokai";
 /// Passed by the login item, so a login start stays in the tray.
 pub(crate) const HIDDEN_ARG: &str = "--hidden";
 
+/// True while Tokai has an icon in the tray: its own, or the tool rings that stand in for it.
 static TRAY_BUILT: AtomicBool = AtomicBool::new(false);
 
 /// True when the panel can hide to a tray icon the user can see. Cheap: it
@@ -113,9 +114,10 @@ fn watch_host(app: &AppHandle) {
 pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(target_os = "linux")]
     watch_host(app);
-    if prefs::show_icon() {
-        build(app)?;
-    }
+    // One handler for every tray menu, the Tokai icon's and each ring's. Tauri keeps
+    // a handler for good, so it is set here once and not on each rebuilt icon.
+    app.on_menu_event(|app, event| on_menu(app, &event));
+    main_icon(app, prefs::show_icon());
     prefs::dock_policy(app);
     log!(
         "[tokai] tray icon {}; tray mode: {}",
@@ -130,8 +132,7 @@ pub(crate) fn setup(app: &AppHandle) -> tauri::Result<()> {
 }
 
 /// The actions every tray menu ends with (the Tokai icon's and each ring's).
-/// Their clicks reach the one app-wide handler `build` registers (Tauri runs
-/// each menu handler for every menu).
+/// Their clicks reach `on_menu`, the one app-wide handler.
 pub(super) fn actions_menu(app: &AppHandle, tray: &str) -> tauri::Result<Menu<Wry>> {
     let login_on = app.autolaunch().is_enabled().unwrap_or(false);
     let show = MenuItem::with_id(app, "show", "Show Tokai", true, None::<&str>)?;
@@ -156,7 +157,51 @@ pub(super) fn actions_menu(app: &AppHandle, tray: &str) -> tauri::Result<Menu<Wr
     Ok(menu)
 }
 
-/// A left click toggles the panel (Linux: the SNI Activate call).
+fn on_menu(app: &AppHandle, event: &tauri::menu::MenuEvent) {
+    match event.id.as_ref() {
+        "show" => {
+            let _ = window::show_panel(app);
+        }
+        "refresh" => {
+            let _ = app.emit("tray-refresh", ());
+        }
+        "analytics" => {
+            let _ = app.emit("tray-open-analytics", ());
+        }
+        "login" => {
+            let on = app.autolaunch().is_enabled().unwrap_or(false);
+            let _ = prefs::set_start_at_login(app, !on);
+        }
+        "quit" => app.exit(0),
+        _ => {}
+    }
+}
+
+/// The Tokai icon shows when `want`: built the first time, then shown and
+/// hidden, never removed and built again. On Linux a removed icon stays
+/// registered under its name, and one built again with that name never shows.
+/// The tool rings stand in for it while any shows (`rings.rs`).
+pub(super) fn main_icon(app: &AppHandle, want: bool) {
+    match app.tray_by_id(TRAY_ID) {
+        Some(tray) => {
+            let _ = tray.set_visible(want);
+        }
+        None if want => {
+            if let Err(err) = build(app) {
+                log!("[tokai] tray unavailable: {err}");
+            }
+        }
+        None => {}
+    }
+    let shows = want && app.tray_by_id(TRAY_ID).is_some();
+    if shows {
+        // An icon that comes back shows what the last refresh asked for.
+        status::reapply(app);
+    }
+    TRAY_BUILT.store(shows || rings::any(), Ordering::SeqCst);
+}
+
+/// A left click toggles the panel (Windows, macOS; Linux trays only open the menu).
 pub(super) fn on_click(tray: &TrayIcon, event: &TrayIconEvent) {
     if let TrayIconEvent::Click {
         button: MouseButton::Left,
@@ -168,7 +213,7 @@ pub(super) fn on_click(tray: &TrayIcon, event: &TrayIconEvent) {
     }
 }
 
-/// The tray icon and its menu. Runs at launch and again when Settings turns the icon back on.
+/// The Tokai icon and its menu. Runs once: at launch, or the first time the icon is wanted.
 fn build(app: &AppHandle) -> tauri::Result<()> {
     let menu = actions_menu(app, TRAY_ID)?;
     #[cfg(target_os = "linux")]
@@ -188,36 +233,9 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     let builder = builder.icon_as_template(true);
 
-    let built = builder
-        .on_menu_event(move |app, event| match event.id.as_ref() {
-            "show" => {
-                let _ = window::show_panel(app);
-            }
-            "refresh" => {
-                let _ = app.emit("tray-refresh", ());
-            }
-            "analytics" => {
-                let _ = app.emit("tray-open-analytics", ());
-            }
-            "login" => {
-                let on = app.autolaunch().is_enabled().unwrap_or(false);
-                let _ = prefs::set_start_at_login(app, !on);
-            }
-            "quit" => app.exit(0),
-            _ => {}
-        })
+    builder
         .on_tray_icon_event(|tray, event| on_click(tray, &event))
-        .build(app);
-
-    match built {
-        Ok(_) => {
-            TRAY_BUILT.store(true, Ordering::SeqCst);
-            // A rebuilt icon shows what the last refresh asked for, rings included.
-            status::reapply(app);
-            rings::reapply(app);
-        }
-        Err(err) => log!("[tokai] tray unavailable: {err}"),
-    }
+        .build(app)?;
     Ok(())
 }
 

@@ -23,9 +23,11 @@ export default function TrayTip() {
   const load = async () => {
     // Every update, so a theme picked after the first hover applies too.
     applyTheme(getThemeById(getStoredThemeId()), { translucent: true, opacity: CARD_OPACITY, readable: false });
-    const next = isTauri()
-      ? await invoke<Card | null>("tray_tip")
-      : (trayRings(await getUsageSnapshot(), [], Date.now() / 1000).find((r) => r.alert)?.tip ?? null);
+    const preview = async () => {
+      const rings = trayRings(await getUsageSnapshot(), [], Date.now() / 1000);
+      return (rings.find((r) => r.alert) ?? rings[0])?.tip ?? null;
+    };
+    const next = isTauri() ? await invoke<Card | null>("tray_tip") : await preview();
     setCard(next);
     requestAnimationFrame(() => {
       const size = box?.getBoundingClientRect();
@@ -47,8 +49,8 @@ export default function TrayTip() {
       {(c) => (
         <div class="tray-tip" ref={box}>
           <div class="tray-tip__title">
-            <span class={`tray-tip__badge${c().alert ? " is-alert" : ""}`} aria-hidden="true">
-              {c().alert ? "!" : "✓"}
+            <span class={`tray-tip__badge is-${c().tone}`} aria-hidden="true">
+              {c().alert ? "!" : c().tone === "good" ? "✓" : ""}
             </span>
             <span class="tray-tip__text">{c().title}</span>
           </div>

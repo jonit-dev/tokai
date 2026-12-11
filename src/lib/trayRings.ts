@@ -1,11 +1,12 @@
-import { weeklyOf } from "./burn.ts";
+import { spanText, weeklyOf } from "./burn.ts";
 import { trayMainLimit } from "./trayStatus.ts";
 import type { ProviderUsage, UsageLimit, UsageSnapshot } from "./types.ts";
-import { isMoney } from "./useFirst.ts";
+import { type UsageLevel, usageLevel } from "./usageTone.ts";
+import { type Blocked, blockedNow, isMoney } from "./useFirst.ts";
 
 const DAY = 86_400;
 
-export type Tone = "good" | "warn" | "bad";
+export type Tone = UsageLevel;
 
 /** One tool's tray ring: what to draw, its row in the hover card, and its menu lines. */
 export type TrayRing = {
@@ -15,11 +16,18 @@ export type TrayRing = {
   used: number;
   /** Where the white dent sits: the share the limit may reach by the end of today. Null for windows under a day. */
   budget: number | null;
-  /** Past today's budget, or a whole-tool limit is spent: the red "!" badge. */
+  /**
+   * The tool cannot be used now: its main limit or a whole-tool limit is spent (the Use-first
+   * rule, `blockedNow`). The red "!" badge. A full side pool (Fable weekly) never raises it.
+   */
   alert: boolean;
-  /** Red past today's budget or with a spent limit, amber above the even pace now or from 80% used, else green. */
+  /**
+   * The ring's color. Its limit's level, as the panel's bar shows it: green under 50%, amber
+   * from 50%, red from 80%. Amber too, below 50%, when use is ahead of an even pace. Red when
+   * the tool is blocked.
+   */
   tone: Tone;
-  /** The tool's row in the hover card, after its name: "over today's budget (Weekly 62% of 43%)". */
+  /** The tool's row in the hover card, after its name: "above pace (Weekly 40%, pace now 36%, today's budget 43%)". */
   summary: string;
   /** Every limit, for the ring's tray menu (Linux). */
   lines: string[];
@@ -31,6 +39,8 @@ export type TrayRing = {
 export type TrayTip = {
   title: string;
   alert: boolean;
+  /** The ring's tone: the color of the mark beside the title. */
+  tone: Tone;
   rows: { tone: Tone; text: string }[];
   /** The card as plain text, for Linux trays, which show it on hover (the item's tooltip). */
   text: string;
@@ -70,20 +80,25 @@ const pct = (n: number) => `${Math.round(n)}%`;
 const known = (l: UsageLimit) => !!l.resetsIn && l.resetsIn !== "unknown" && l.resetsIn !== "n/a";
 
 /**
- * The status after the tool's name: "burning too fast (Weekly 62%, today's budget 43%)"
- * past today's budget, "above pace (Weekly 40%, pace now 36%, today's budget 43%)"
- * past the even pace now, else "on budget (…)".
+ * The status after the tool's name: "Weekly limit reached, back in 2h 10m" when blocked,
+ * "over today's budget (Weekly 62%, today's budget 43%)" past today's even share,
+ * "above pace (Weekly 40%, pace now 36%, today's budget 43%)" past the even pace now,
+ * else "on budget (…)".
  */
 function summaryOf(
   ring: UsageLimit,
   budget: number | null,
   pace: number | null,
-  spent: UsageLimit | undefined,
+  blocked: Blocked | null,
+  now: number,
 ): string {
-  if (spent) return `${spent.label} reached${known(spent) ? ` — back in ${spent.resetsIn}` : ""}`;
+  if (blocked) {
+    const back = blocked.backAt !== null && blocked.backAt > now ? `, back in ${spanText(blocked.backAt - now)}` : "";
+    return `${blocked.label} reached${back}`;
+  }
   const share = `${ring.label} ${pct(ring.usedPercent)}`;
   if (budget === null) return share;
-  if (ring.usedPercent > budget) return `burning too fast (${share}, today's budget ${budget}%)`;
+  if (ring.usedPercent > budget) return `over today's budget (${share}, today's budget ${budget}%)`;
   if (pace !== null && ring.usedPercent > pace)
     return `above pace (${share}, pace now ${pace}%, today's budget ${budget}%)`;
   return `on budget (${share}, today's budget ${budget}%)`;
@@ -97,11 +112,9 @@ function headOf(ring: UsageLimit, budget: number | null): string {
   return parts.join(" · ");
 }
 
-const toneOf = (l: UsageLimit): Tone => (l.usedPercent >= 100 ? "bad" : l.usedPercent >= 80 ? "warn" : "good");
-
-/** "Weekly 62% · resets in 4d 2h". */
+/** "Weekly 62% · resets in 4d 2h", with the dot the panel's bar has. */
 const limitRow = (l: UsageLimit) => ({
-  tone: toneOf(l),
+  tone: usageLevel(l.usedPercent),
   text: `${l.label} ${pct(l.usedPercent)}${known(l) ? ` · resets in ${l.resetsIn}` : ""}`,
 });
 
@@ -110,7 +123,7 @@ function tipOf(name: string, alert: boolean, tone: Tone, summary: string, limits
   const title = alert ? `Tokai: ${name} alert` : `Tokai: ${name}`;
   const rows = [{ tone, text: summary.charAt(0).toUpperCase() + summary.slice(1) }, ...limits.map(limitRow)];
   const text = [`${tone === "good" ? "✅" : "⚠️"} ${title}`, ...rows.map((r) => `${DOT[r.tone]} ${r.text}`)].join("\n");
-  return { title, alert, rows, text };
+  return { title, alert, tone, rows, text };
 }
 
 /** A connected tool's ring, or null when it has no limit to draw. */
@@ -119,15 +132,15 @@ export function trayRing(provider: ProviderUsage, now: number): TrayRing | null 
   const ring = budgetLimit(provider) ?? trayMainLimit(provider);
   if (!ring) return null;
   const budget = dayBudget(ring, now);
-  const over = budget !== null && ring.usedPercent > budget;
   const pace = evenShare(ring, now);
   const ahead = pace !== null && ring.usedPercent > pace;
-  const spent = provider.limits.find((l) => !isMoney(l) && l.usedPercent >= 100 && (!l.resetsAt || l.resetsAt > now));
-  const summary = summaryOf(ring, budget, pace, spent);
-  const tone: Tone = spent || over ? "bad" : ahead || ring.usedPercent >= 80 ? "warn" : "good";
+  const blocked = blockedNow(provider, now);
+  const level = usageLevel(ring.usedPercent);
+  const tone: Tone = blocked ? "bad" : level === "good" && ahead ? "warn" : level;
+  const summary = summaryOf(ring, budget, pace, blocked, now);
   const rest = provider.limits.filter((l) => l !== ring && !isMoney(l)).sort((a, b) => b.usedPercent - a.usedPercent);
   const others = rest.map((l) => `${l.label} ${pct(l.usedPercent)}`);
-  const alert = over || !!spent;
+  const alert = !!blocked;
   return {
     source: provider.source,
     name: provider.name,

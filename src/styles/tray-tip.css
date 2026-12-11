@@ -42,11 +42,13 @@ html:has(.tray-tip) #root {
   clip-path: inset(0 round 4px);
 }
 
-.tray-tip__badge.is-alert {
+/* The mark takes the ring's color; "!" only while the tool is blocked. */
+.tray-tip__badge.is-warn {
+  background: var(--tokai-warn);
+}
+
+.tray-tip__badge.is-bad {
   background: var(--tokai-bad);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
-  padding-top: 3px;
-  box-sizing: border-box;
 }
 
 .tray-tip__rows {

@@ -1,35 +1,17 @@
-/* Needs-attention marks: the red "!" on a tool (ToolWarning) and the dot on the Checkup tab. */
-.tool-warning {
-  display: inline-grid;
-  place-items: center;
+/* Needs-attention marks: "Limit reached" on a blocked tool (ToolWarning) and the dot on the Checkup tab. */
+
+/* Beside the tool's name on an All card, where "Use now" sits on the tool to use; the mark stays on the right. */
+.tool-flag {
   flex: none;
-  width: 13px;
-  height: 12px;
-  padding-top: 2px;
-  box-sizing: border-box;
-  font-size: 8.5px;
-  font-weight: 800;
-  line-height: 1;
-  color: white;
-  background: var(--tokai-bad);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
-  cursor: help;
-}
-
-/* On a tab, it sits on the icon's top-right corner (inside the icon, so the compact tabs' label rule still applies). */
-.panel__tab-icon:has(.tool-warning) {
-  position: relative;
-}
-
-.panel__tab-icon .tool-warning {
-  position: absolute;
-  top: -6px;
-  right: -8px;
-}
-
-/* On an All card, it follows the tool's name; the mark stays on the right. */
-.usage-card__head .tool-warning {
-  margin: 0 auto 0 7px;
+  margin: 0 auto 0 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tokai-bad) 16%, transparent);
+  color: var(--tokai-bad);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 /* Checkup tab: settings still to fix. AnalyticsView does not import ToolWarning, so it imports this file too. */

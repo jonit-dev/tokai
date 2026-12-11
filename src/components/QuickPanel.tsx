@@ -7,7 +7,6 @@ import { dragFromBar, fitPanelHeight, setPanelPinned, setPanelShape } from "../l
 import AppName from "./AppName";
 import { ChartIcon, CloseIcon, ExternalIcon, ModelMark, PinIcon, RefreshIcon, ToolIcon } from "./icons";
 import ProgressBar from "./ProgressBar";
-import ToolWarning from "./ToolWarning";
 import UsageCards from "./UsageCards";
 
 const PIN_STORAGE_KEY = "tokai.panel.pinned";
@@ -539,7 +538,6 @@ export default function QuickPanel(props: QuickPanelProps) {
               <Show when={tab.id !== "all"}>
                 <span class={`panel__tab-icon ${tab.id}`}>
                   <ToolIcon source={tab.id} />
-                  <ToolWarning provider={props.snapshot.providers.find((p) => p.source === tab.id)} />
                 </span>
               </Show>
               <span class="panel__tab-label">{tab.label}</span>

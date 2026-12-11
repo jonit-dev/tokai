@@ -115,11 +115,21 @@ export async function setTrayStatus(tooltip: string, menu: string, warn: boolean
   await call("set_tray_status", { tooltip, menu, warn });
 }
 
-/** One tray icon per tool (RGBA pixels, menu lines, hover card); no rings brings back the Tokai icon. */
+/**
+ * One tray icon per tool (menu lines, hover card, and its RGBA pixels, or null for the picture
+ * last sent); no rings brings back the Tokai icon. False when Rust has no picture for a ring
+ * sent without one: send them all.
+ */
 export async function setTrayRings(
-  rings: { id: string; rgba: number[]; size: number; lines: string[]; tip: TrayTip }[],
-): Promise<void> {
-  await call("set_tray_rings", { rings });
+  rings: { id: string; rgba: number[] | null; size: number; lines: string[]; tip: TrayTip }[],
+): Promise<boolean> {
+  if (!isTauri()) return true;
+  try {
+    return await invoke<boolean>("set_tray_rings", { rings });
+  } catch (error) {
+    console.warn("[tokai] set_tray_rings failed", error);
+    return true;
+  }
 }
 
 /** Grow/shrink the panel window to match content: parked bottom-right, or where the user dragged it. */

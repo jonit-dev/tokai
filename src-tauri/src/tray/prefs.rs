@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{menu::CheckMenuItem, AppHandle, Emitter, Manager};
 use tauri_plugin_autostart::ManagerExt;
 
-use super::{tray_mode, TRAY_BUILT, TRAY_ID};
+use super::tray_mode;
 
 static SHOW: AtomicBool = AtomicBool::new(true);
 static LOAD: Once = Once::new();
@@ -71,30 +71,15 @@ pub(super) fn keep_login_item(tray: &str, item: CheckMenuItem<tauri::Wry>) {
         .insert(tray.to_string(), item);
 }
 
-/// Drops a removed tray's check.
-pub(super) fn forget_login_item(tray: &str) {
-    LOGIN_ITEMS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .remove(tray);
-}
-
-/// Shows or removes the icon, saves the choice, and moves the panel to match.
+/// Shows or hides the icon, saves the choice, and moves the panel to match.
 pub(crate) fn set_show_icon(app: &AppHandle, show: bool) -> Result<TraySettings, String> {
     let bytes = serde_json::to_vec(&Saved { show_icon: show }).map_err(|e| e.to_string())?;
     let path = path().ok_or("no folder for Tokai's files")?;
     crate::providers::paths::write_private(&path, &bytes)?;
     show_icon();
     SHOW.store(show, Ordering::SeqCst);
-    let built = TRAY_BUILT.load(Ordering::SeqCst);
-    if show && !built {
-        super::build(app).map_err(|e| e.to_string())?;
-    } else if !show && built {
-        let _ = app.remove_tray_by_id(TRAY_ID);
-        TRAY_BUILT.store(false, Ordering::SeqCst);
-        // The tool rings go with it; turning the icon on brings them back.
-        super::rings::reapply(app);
-    }
+    // The last tool rings come back with the icon and go with it; with none, the Tokai icon does.
+    super::rings::reapply(app);
     dock_policy(app);
     if let Some(window) = app.get_webview_window("main") {
         if window.is_visible().unwrap_or(false) {

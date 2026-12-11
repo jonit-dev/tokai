@@ -68,10 +68,11 @@ pub(crate) fn set_tray_status(app: AppHandle, tooltip: String, menu: String, war
 }
 
 /// One tray icon per tool, drawn by the panel, each with its hover card; an
-/// empty list brings back the Tokai icon. Sync, so it runs on the main thread.
+/// empty list brings back the Tokai icon. False: a ring's pixels are missing,
+/// send them all. Sync, so it runs on the main thread.
 #[tauri::command]
-pub(crate) fn set_tray_rings(app: AppHandle, rings: Vec<crate::tray::Ring>) {
-    crate::tray::set_rings(&app, rings);
+pub(crate) fn set_tray_rings(app: AppHandle, rings: Vec<crate::tray::Ring>) -> bool {
+    crate::tray::set_rings(&app, rings)
 }
 
 /// The hovered ring's card to draw, or None.

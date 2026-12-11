@@ -1,50 +1,56 @@
-//! The hover card over the tool rings (Windows, macOS): "Tokai: Codex alert"
-//! and a colored row per tool, in a small borderless window next to the icon.
-//! Linux trays report no hover, so there the card's text is the ring's tooltip.
+//! The hover card over the tool rings (Windows, macOS): the tool's status and
+//! a colored row per limit, in a small borderless window next to the icon.
+//! Linux trays report no hover, so there the same lines head the ring's menu.
 //!
 //! The panel sends the card (`set_tray_rings`); the card page (`?view=tip`)
 //! reads it with `tray_tip`, draws it, then calls `place_tray_tip` with its
 //! size, which puts the window beside the hovered icon and shows it without
 //! taking focus (a focus change would fold the panel).
+//!
+//! The window is made once, when the first ring shows, on a thread of its
+//! own: Tauri's window creation deadlocks on Windows inside a tray event or a
+//! sync command. If it cannot be made, the rings fall back to native tooltips
+//! (`failed`). The card waits `HOVER_DELAY` before it shows, as a tooltip does.
 
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use serde_json::Value;
-use std::collections::BTreeMap;
 use tauri::{
     tray::{TrayIconEvent, TrayIconId},
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Rect, WebviewUrl,
-    WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Rect,
 };
 
 const LABEL: &str = "tray-tip";
+/// How long the pointer rests on a ring before its card shows.
+const HOVER_DELAY: Duration = Duration::from_millis(350);
 
-/// Each ring's card by tray id, and the tray the pointer is over with its rect (None: not hovering).
-static CARDS: Mutex<BTreeMap<String, Value>> = Mutex::new(BTreeMap::new());
-static HOVER: Mutex<Option<(TrayIconId, Rect)>> = Mutex::new(None);
+/// The card's window is being made, or could not be.
+#[cfg(not(target_os = "linux"))]
+static BUILDING: AtomicBool = AtomicBool::new(false);
+static FAILED: AtomicBool = AtomicBool::new(false);
 
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+/// True when the card's window could not be made: rings show native tooltips instead.
+pub(super) fn failed() -> bool {
+    FAILED.load(Ordering::SeqCst)
 }
 
-/// New cards from the panel, one per ring tray; an open card redraws itself.
-pub(super) fn set_cards(app: &AppHandle, cards: BTreeMap<String, Value>) {
-    *lock(&CARDS) = cards;
-    let _ = app.emit_to(LABEL, "tray-tip", ());
-}
-
-/// Hover events of a ring tray. The first hover builds the window (hidden);
-/// its page then asks to be placed.
-pub(super) fn on_hover(app: &AppHandle, event: &TrayIconEvent) {
-    match event {
-        TrayIconEvent::Enter { id, rect, .. } => {
-            *lock(&HOVER) = Some((id.clone(), *rect));
-            if app.get_webview_window(LABEL).is_some() {
-                let _ = app.emit_to(LABEL, "tray-tip", ());
-                return;
-            }
+/// Makes the card's window (hidden) unless it is there, on its own thread.
+#[cfg(not(target_os = "linux"))]
+pub(super) fn ensure_window(app: &AppHandle) {
+    use tauri::{WebviewUrl, WebviewWindowBuilder};
+    if failed() || app.get_webview_window(LABEL).is_some() || BUILDING.swap(true, Ordering::SeqCst)
+    {
+        return;
+    }
+    let handle = app.clone();
+    let spawned = std::thread::Builder::new()
+        .name("tray-tip".into())
+        .spawn(move || {
             let built = WebviewWindowBuilder::new(
-                app,
+                &handle,
                 LABEL,
                 WebviewUrl::App("index.html?view=tip".into()),
             )
@@ -62,7 +68,59 @@ pub(super) fn on_hover(app: &AppHandle, event: &TrayIconEvent) {
             .build();
             if let Err(err) = built {
                 log!("[tokai] tray card: {err}");
+                FAILED.store(true, Ordering::SeqCst);
             }
+            BUILDING.store(false, Ordering::SeqCst);
+        });
+    if spawned.is_err() {
+        FAILED.store(true, Ordering::SeqCst);
+        BUILDING.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Linux trays report no hover, and a transparent window stops repainting
+/// there (WebKitGTK): no card window.
+#[cfg(target_os = "linux")]
+pub(super) fn ensure_window(_app: &AppHandle) {}
+
+/// Each ring's card by tray id, and the tray the pointer is over with its rect (None: not hovering).
+static CARDS: Mutex<BTreeMap<String, Value>> = Mutex::new(BTreeMap::new());
+static HOVER: Mutex<Option<(TrayIconId, Rect)>> = Mutex::new(None);
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// New cards from the panel, one per ring tray; an open card redraws itself.
+pub(super) fn set_cards(app: &AppHandle, cards: BTreeMap<String, Value>) {
+    *lock(&CARDS) = cards;
+    let _ = app.emit_to(LABEL, "tray-tip", ());
+}
+
+/// Hover events of a ring tray. Resting on a ring shows its card after
+/// `HOVER_DELAY`; moving on to the next ring while a card shows swaps it at once.
+pub(super) fn on_hover(app: &AppHandle, event: &TrayIconEvent) {
+    match event {
+        TrayIconEvent::Enter { id, rect, .. } => {
+            *lock(&HOVER) = Some((id.clone(), *rect));
+            ensure_window(app);
+            let showing = app
+                .get_webview_window(LABEL)
+                .is_some_and(|w| w.is_visible().unwrap_or(false));
+            if showing {
+                let _ = app.emit_to(LABEL, "tray-tip", ());
+                return;
+            }
+            let (app, id) = (app.clone(), id.clone());
+            let _ = std::thread::Builder::new()
+                .name("tray-tip-delay".into())
+                .spawn(move || {
+                    std::thread::sleep(HOVER_DELAY);
+                    if lock(&HOVER).as_ref().is_some_and(|(now, _)| *now == id) {
+                        // The page draws the card and asks to be placed.
+                        let _ = app.emit_to(LABEL, "tray-tip", ());
+                    }
+                });
         }
         // Windows reports the old ring's Leave about 15 ms after the next
         // ring's Enter: only the hovered ring's Leave hides the card.
