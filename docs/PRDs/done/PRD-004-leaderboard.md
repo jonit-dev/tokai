@@ -1,7 +1,7 @@
 # PRD-004 — Leaderboard: a fair weekly score against your own past weeks
 
-**Status:** IN PROGRESS
-**Priority:** P2 — planned feature work; AC-1 to AC-6 are open.
+**Status:** DONE
+**Priority:** P2 — planned feature work; AC-1 to AC-6 done.
 **Complexity:** 6 (MEDIUM)
 **Owner:** João (agent: Claude Code)
 **Depends on:** None
@@ -84,12 +84,12 @@ flowchart LR
 
 ## Acceptance Criteria
 
-- [ ] AC-1 [local]: Analytics sidebar → Leaderboard shows the 5 cards with real figures (standing, pace, efficiency, achievements, your weeks) in the browser preview and in the Linux app. — proof: screenshots in `~/Downloads/tokai-leaderboard/` — Evidence: pending.
-- [ ] AC-2 [local]: Fairness F1–F6 and F8 hold: same behavior on a 2× limit gives the same S; 2× every token count gives the same S; 5-day and 7-day work with the same final % and no lockout give the same P; a missing part renormalizes; a 1-day week is a rest week and the streak survives it. — proof: `node --import tsx --test src/lib/leaderboard.check.ts` — Evidence: pending.
-- [ ] AC-3 [local]: A closed window keeps its recorded final % and score after an app restart. — proof: `leaderboard.check.ts` recorder test + restart of the Linux app — Evidence: pending.
-- [ ] AC-4 [local]: Hover on any score shows its formula and inputs. Estimated and projected values say so. — proof: screenshot — Evidence: pending.
-- [ ] AC-5 [local]: A layout saved by an older Tokai loads and gains the Leaderboard view. — proof: `node --import tsx --test src/lib/layout.check.ts` — Evidence: pending.
-- [ ] AC-6 [local]: `npm run check` passes. — proof: `npm run check` — Evidence: pending.
+- [x] AC-1 [local]: Analytics sidebar → Leaderboard shows the 5 cards with real figures (standing, pace, efficiency, achievements, your weeks) in the browser preview and in the Linux app. — proof: screenshots in `~/Downloads/tokai-leaderboard/` — Evidence (2026-12-10): preview `01`–`03`, Linux app on real Claude/Codex/Antigravity data `04-linux-app-real-data.png`, `05-linux-app-real-weeks.png`.
+- [x] AC-2 [local]: Fairness F1–F6 and F8 hold: same behavior on a 2× limit gives the same S; 2× every token count gives the same S; 5-day and 7-day work with the same final % and no lockout give the same P; a missing part renormalizes; a 1-day week is a rest week and the streak survives it. — proof: `node --import tsx --test src/lib/leaderboard.check.ts` — Evidence: `leaderboard.check.ts` passes; red-green: PACE_SHARE 0.5 plus no 2-day rule fails 5 checks.
+- [x] AC-3 [local]: A closed window keeps its recorded final % and score after an app restart. — proof: `leaderboard.check.ts` recorder test + restart of the Linux app — Evidence: Linux app, Claude weekly window closed 23:00 with 31% stored (read 22:59:47); after a restart the reading and all 3 frozen weeks are identical.
+- [x] AC-4 [local]: Hover on any score shows its formula and inputs. Estimated and projected values say so. — proof: screenshot — Evidence: `03-preview-score-formula-tooltip.png`; estimated/projected labels in rows and the Pace pill.
+- [x] AC-5 [local]: A layout saved by an older Tokai loads and gains the Leaderboard view. — proof: `node --import tsx --test src/lib/layout.check.ts` — Evidence: `layout.check.ts` passes; red-green without `restoreMissing`.
+- [x] AC-6 [local]: `npm run check` passes. — proof: `npm run check` — Evidence: `npm run check` exit 0 (29/29 unit files).
 
 ## Integration Ledger
 
@@ -111,6 +111,7 @@ flowchart LR
 - 2026-12-10 (João): the layout follows his mockup (three cards across the top, ranked table with medals below) and uses his league badge art, which adds a sixth league, Token Legend (agent: at a mean of 95).
 - 2026-12-10 (agent): nothing freezes while the snapshot still has `pending` tools (a first launch): the live weekly limits drive the backfill, so a week frozen without them would lose its pace for good. Found in the browser preview.
 - 2026-12-10 (agent): XP, league, streak and badges count closed weeks only. The current week shows its projected S and its projected place in the table, but earns nothing until it closes.
+- 2026-12-10 (agent): pre-existing, out of scope: Codex history before about Nov 27 is empty in Usage 30D too, although logs exist; the Leaderboard follows the same history. Separate issue.
 - 2026-12-10 (agent): the TypeScript `weight` repeats the price ratios of `stats.rs:64`. Both places carry a comment that names the other. A second copy is cheaper than a change to the history IPC contract.
 
 ## Execution Phases
@@ -130,8 +131,8 @@ flowchart LR
 - [x] Browser preview `?section=leaderboard` shows the 5 cards on mock data, with formula tooltips — proof: screenshots in `~/Downloads/tokai-leaderboard/` — covers AC-1 (preview), AC-4. Evidence: `01-preview-top.png`, `02-preview-weeks-achievements.png`, `03-preview-score-formula-tooltip.png`.
 
 #### Phase 3: Real app, gates and docs
-**Status:** NOT STARTED
+**Status:** DONE
 **Files:** `AGENTS.md` (storage line and fairness rules), `README.md` if it lists the views.
-- [ ] Linux app shows this week's score from real Claude and Codex data, and a closed window keeps its score after a restart — proof: screenshots in `~/Downloads/tokai-leaderboard/` — covers AC-1 (app), AC-3.
-- [ ] Full gate passes — proof: `npm run check` — covers AC-6.
-- [ ] AGENTS.md states the storage exception and F1–F8 — proof: PR diff.
+- [x] Linux app shows this week's score from real Claude and Codex data, and a closed window keeps its score after a restart — proof: screenshots in `~/Downloads/tokai-leaderboard/` — covers AC-1 (app), AC-3. Evidence: see AC-1, AC-3, AC-6; AGENTS.md and README in `da14bab`.
+- [x] Full gate passes — proof: `npm run check` — covers AC-6. Evidence: see AC-1, AC-3, AC-6; AGENTS.md and README in `da14bab`.
+- [x] AGENTS.md states the storage exception and F1–F8 — proof: PR diff. Evidence: see AC-1, AC-3, AC-6; AGENTS.md and README in `da14bab`.
