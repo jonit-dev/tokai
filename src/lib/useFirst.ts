@@ -133,6 +133,18 @@ function blockedBy(provider: ProviderUsage, stops: UsageLimit[], mine: UsageLimi
   return { source: provider.source, name: provider.name, label, backAt };
 }
 
+/** Why a connected tool cannot be used now and when it comes back, or null while it can. */
+export function blockedNow(provider: ProviderUsage, now: number): Blocked | null {
+  if (provider.status && provider.status !== "connected") return null;
+  const state = read(provider, now);
+  if (state) return state.usable ? null : state.blocked;
+  // No main limit to compare on (a tool with only a session window): a spent whole-tool limit still stops it.
+  const stops = provider.limits.filter(
+    (l) => !isMoney(l) && wholeTool(l) && l.usedPercent >= 100 && (!l.resetsAt || l.resetsAt > now),
+  );
+  return stops.length ? blockedBy(provider, stops, []) : null;
+}
+
 /** Estimated % unused at reset at the pace so far; 0 when on pace to run out. */
 function unusedAtReset(main: UsageLimit, now: number): number {
   const projection = projectAverage(main, now);

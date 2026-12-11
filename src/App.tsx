@@ -12,7 +12,7 @@ import {
   getThemeById,
   storeAppearance,
 } from "./lib/theme";
-import { trayStatus } from "./lib/trayStatus";
+import { showTray } from "./lib/trayIcons";
 import type { AppView, UsageSnapshot } from "./lib/types";
 import {
   checkingSnapshot,
@@ -25,14 +25,7 @@ import {
   saveSnapshot,
 } from "./lib/usage";
 import { expirePending, keepLastFigures } from "./lib/usageRows";
-import {
-  closePanel,
-  enterAnalyticsMode,
-  enterPanelMode,
-  getTrayMode,
-  setTrayStatus,
-  whenShown,
-} from "./lib/windowMode";
+import { closePanel, enterAnalyticsMode, enterPanelMode, getTrayMode, whenShown } from "./lib/windowMode";
 import "./styles/tokens.css";
 import "./styles/panel.css";
 import "./styles/analytics.css";
@@ -159,12 +152,11 @@ export default function App() {
     onCleanup(() => stops.forEach((stop) => void stop.then((unlisten) => unlisten())));
   });
 
-  // The tray tooltip follows each complete snapshot.
+  // The tray tooltip, status line, dot and rings follow each complete snapshot.
   createEffect(() => {
     const current = snapshot();
     if (current.pending?.length || !current.providers.length || isBrowserPreview) return;
-    const { tooltip, menu, warn } = trayStatus(current);
-    void setTrayStatus(tooltip, menu, warn);
+    showTray(current, themeId());
   });
 
   createEffect(() => {

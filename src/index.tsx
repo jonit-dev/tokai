@@ -3,6 +3,7 @@
 import "@fontsource-variable/inter/wght.css";
 import { render } from "solid-js/web";
 import App from "./App";
+import TrayTip from "./components/TrayTip";
 
 const root = document.getElementById("root");
 
@@ -10,4 +11,6 @@ if (!root) {
   throw new Error("Root element #root not found");
 }
 
-render(() => <App />, root);
+// The tray hover card is its own small window (Windows, macOS).
+const tip = new URLSearchParams(window.location.search).get("view") === "tip";
+render(() => (tip ? <TrayTip /> : <App />), root);

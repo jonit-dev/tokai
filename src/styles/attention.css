@@ -1,0 +1,26 @@
+/* Needs-attention marks: "Limit reached" on a blocked tool (ToolWarning) and the dot on the Checkup tab. */
+
+/* Beside the tool's name on an All card, where "Use now" sits on the tool to use; the mark stays on the right. */
+.tool-flag {
+  flex: none;
+  margin: 0 auto 0 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tokai-bad) 16%, transparent);
+  color: var(--tokai-bad);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* Checkup tab: settings still to fix. AnalyticsView does not import ToolWarning, so it imports this file too. */
+.nav-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  vertical-align: 2px;
+  border-radius: 50%;
+  background: var(--tokai-bad);
+}

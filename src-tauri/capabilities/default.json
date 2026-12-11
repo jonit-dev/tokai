@@ -3,7 +3,8 @@
   "identifier": "default",
   "description": "Capability for the Tokai quick panel and analytics window",
   "windows": [
-    "main"
+    "main",
+    "tray-tip"
   ],
   "permissions": [
     "core:default",

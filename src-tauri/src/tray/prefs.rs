@@ -8,6 +8,7 @@
 //! back so the app can still be reached. Turning it on builds it again, with no
 //! restart. Everything here runs on the main thread (sync commands, tray menu).
 
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, Once};
 
@@ -15,12 +16,13 @@ use serde::{Deserialize, Serialize};
 use tauri::{menu::CheckMenuItem, AppHandle, Emitter, Manager};
 use tauri_plugin_autostart::ManagerExt;
 
-use super::{tray_mode, TRAY_BUILT, TRAY_ID};
+use super::tray_mode;
 
 static SHOW: AtomicBool = AtomicBool::new(true);
 static LOAD: Once = Once::new();
-/// The tray menu's "Start at login" check, kept in step with Settings.
-static LOGIN_ITEM: Mutex<Option<CheckMenuItem<tauri::Wry>>> = Mutex::new(None);
+/// Each tray menu's "Start at login" check (by tray id), kept in step with Settings.
+static LOGIN_ITEMS: Mutex<BTreeMap<String, CheckMenuItem<tauri::Wry>>> =
+    Mutex::new(BTreeMap::new());
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -62,24 +64,22 @@ pub(crate) fn settings(app: &AppHandle) -> TraySettings {
     }
 }
 
-pub(super) fn keep_login_item(item: CheckMenuItem<tauri::Wry>) {
-    *LOGIN_ITEM.lock().unwrap_or_else(|e| e.into_inner()) = Some(item);
+pub(super) fn keep_login_item(tray: &str, item: CheckMenuItem<tauri::Wry>) {
+    LOGIN_ITEMS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(tray.to_string(), item);
 }
 
-/// Shows or removes the icon, saves the choice, and moves the panel to match.
+/// Shows or hides the icon, saves the choice, and moves the panel to match.
 pub(crate) fn set_show_icon(app: &AppHandle, show: bool) -> Result<TraySettings, String> {
     let bytes = serde_json::to_vec(&Saved { show_icon: show }).map_err(|e| e.to_string())?;
     let path = path().ok_or("no folder for Tokai's files")?;
     crate::providers::paths::write_private(&path, &bytes)?;
     show_icon();
     SHOW.store(show, Ordering::SeqCst);
-    let built = TRAY_BUILT.load(Ordering::SeqCst);
-    if show && !built {
-        super::build(app).map_err(|e| e.to_string())?;
-    } else if !show && built {
-        let _ = app.remove_tray_by_id(TRAY_ID);
-        TRAY_BUILT.store(false, Ordering::SeqCst);
-    }
+    // The last tool rings come back with the icon and go with it; with none, the Tokai icon does.
+    super::rings::reapply(app);
     dock_policy(app);
     if let Some(window) = app.get_webview_window("main") {
         if window.is_visible().unwrap_or(false) {
@@ -110,10 +110,10 @@ pub(crate) fn set_start_at_login(app: &AppHandle, on: bool) -> Result<TraySettin
         log!("[tokai] start at login: {err}");
     }
     let now = autolaunch.is_enabled().unwrap_or(false);
-    if let Some(item) = LOGIN_ITEM
+    for item in LOGIN_ITEMS
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .as_ref()
+        .values()
     {
         let _ = item.set_checked(now);
     }

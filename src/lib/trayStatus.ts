@@ -77,11 +77,11 @@ function toolLine(provider: ProviderUsage): ToolLine | null {
 /**
  * The tray's status, and whether to light the warning dot.
  *
- * - `tooltip` (Windows, macOS): "Tokai" and one line per connected tool,
+ * - `tooltip`: "Tokai" and one line per connected tool,
  *   "Claude 33% · resets in 3d 4h", fitted into `TOOLTIP_MAX` by dropping, in
  *   order, the reset times, all but the fullest side limit, the side limits'
  *   names (a count stays), then the counts. Every tool keeps its main figure.
- * - `menu` (Linux, whose trays show no tooltip): the same figures on one
+ * - `menu` (Linux, where not every tray host shows the tooltip): the same figures on one
  *   line for the tray menu's first entry, "Claude 33%, Cursor 4% (Grok Bot weekly 94%)".
  *
  * Each tool shows the limit its ring shows in the panel. The dot lights when
