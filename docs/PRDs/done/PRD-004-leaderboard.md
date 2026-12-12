@@ -29,7 +29,7 @@ A new Analytics view, **Leaderboard**, that ranks the user's own weeks by one fa
 | # | Rule | How the score meets it |
 |---|---|---|
 | F1 | Plan-size neutral | Pace is a percent of your own limit. Efficiency is a share of your own tokens. Pro and Max users with the same behavior get the same score. |
-| F2 | Volume neutral | No part of the score grows with token count. Tokens and cache-hit rate show as stats only. |
+| F2 | Volume neutral | No part of the score grows with token count. Tokens show as a stat only. |
 | F3 | Rhythm neutral | Pace scores only the outcome: used % at the reset and hours locked out. Weekday-only work is not penalized against an even line. |
 | F4 | Missing data is excluded, not zero | A part without data drops out and the other part takes its weight. Estimated values carry an "estimated" label. |
 | F5 | Minimum sample | A week ranks only with requests on at least 2 days. Otherwise it is a rest week: no score, and the streak pauses but does not break. |
@@ -39,8 +39,8 @@ A new Analytics view, **Leaderboard**, that ranks the user's own weeks by one fa
 
 ### Score
 
-- **Pace P** for one weekly window: `P = 100 × min(used%, 100) / 100 × (1 − lockedHours / windowHours)`. Example: 100% used exactly at the reset gives 100. 100% used 2 days early in a 7-day window gives 71. 60% used gives 60. The week's P is the weighted-token average of the windows that ended in that week.
-- **Clean C**: `C = 100 × (1 − leakWeight / weight)` for Claude and Codex tokens in the week. A leak session counts in the week of its `lastAt`. `weight` uses the same price ratios as `stats.rs:64`.
+- **Pace P** for one weekly window: `P = min(100 × used% / FULL_USE, 100) × (1 − lockedHours / windowHours)`, with `FULL_USE = 90`. Example: 90% or more used by the reset with no lockout gives 100. 100% used 2 days early in a 7-day window gives 71. 60% used gives 67. The week's P is the weighted-token average of the windows that ended in that week. (Changed in review, see below: the first version credited up to 100%.)
+- **Clean C**: `C = 100 × (1 − leakWeight / weight)` for Claude and Codex tokens in the week. A leak session's weight is its whole lifetime, so it is split by time across the weeks between its `firstAt` and `lastAt` (`leakShare`). `weight` uses the same price ratios as `stats.rs:64`.
 - **Week score S** = `0.6 × P + 0.4 × C`, renormalized when one part is missing (F4).
 - **Current week**: P uses `projectWeekly()` for open windows, labeled "projected".
 
@@ -49,12 +49,12 @@ A new Analytics view, **Leaderboard**, that ranks the user's own weeks by one fa
 - **XP**: each ranked week adds `10 × S`. XP never goes down.
 - **League** from the mean S of the last 4 ranked weeks: Bronze < 50, Silver ≥ 50, Gold ≥ 65, Platinum ≥ 80, Obsidian ≥ 90, Token Legend ≥ 95. It can drop. The card shows the gap to the next league.
 - **Streak**: consecutive ranked weeks with S ≥ 70. Rest weeks pause it.
-- **Achievements** (5): Quota Sniper (a window ends at ≥ 95% used with 0 locked hours), Clean Sheet (C = 100 in a ranked week), Pacemaker (P ≥ 90 for 3 ranked weeks in a row), Personal Best (S beats every earlier week), On Fire (4-week streak).
+- **Achievements** (5): Quota Sniper (a window read at its reset, not estimated, ends at ≥ FULL_USE used with 0 locked hours), Clean Sheet (C = 100 in a ranked week), Pacemaker (P ≥ 90 for 3 ranked weeks in a row), Personal Best (S beats every earlier week), On Fire (4-week streak).
 
 ### Cards (one Board view, default layout)
 
-- top, one row of three as in the mockup: **Your standing** (league badge art, XP, streak, progress to the next league, this week's S, earned achievements), **Efficiency** (clean share, leak share and cache-hit as bars, a link to Checkup), **Pace** (semicircle gauge, reuses the arc helpers in `BurnGauge.tsx`, best week as a tick).
-- bottom: **Your weeks** table (rank with medals, week, league, S, P · C, tokens · cache-hit, XP, achievements; the current week sits at its projected place, highlighted, "in progress"), then **Achievements** (five tiles).
+- top, one row of three as in the mockup: **Your standing** (league badge art, XP, streak, progress to the next league, this week's S, earned achievements), **Efficiency** (clean share and leak share as bars, a link to Checkup), **Pace** (semicircle gauge, reuses the arc helpers in `BurnGauge.tsx`, best week as a tick).
+- bottom: **Your weeks** table (rank with medals, week, league, S, P · C, tokens, XP (closed weeks only), achievements; the current week sits at its projected place, highlighted, "in progress"), then **Achievements** (five tiles).
 
 ### Data flow
 
@@ -71,7 +71,7 @@ flowchart LR
 
 - `recordReadings(snapshot)` keeps, per weekly window (tool, limit name, end): the last used % and its time, and the first time it reached 100%.
 - When Tokai was not running near a reset, the final % is the last reading plus the tokens after it, converted with the window's own %-per-token ratio (`burn.ts` method). It is labeled "estimated".
-- When a week closes, its inputs (per window: used %, locked hours, weight, estimated flag; clean weights; active days; tokens; cache-hit) are frozen into the store. History older than 30 days is then not needed.
+- When a week closes, its inputs (per window: used %, locked hours, weight, estimated flag; clean weights; active days; tokens) are frozen into the store. History older than 30 days is then not needed.
 - Backfill on first launch: the weeks still in the 30-day history get C from history and an estimated P from tokens × the current window's ratio. They are labeled "estimated".
 
 ## Non-Goals
@@ -98,6 +98,21 @@ flowchart LR
 | Leaderboard view | Sidebar view button → `AnalyticsView` `Board` (section `leaderboard`) → `cardFor` → Leaderboard cards | New | AC-1 |
 | Meter recorder | `refreshSnapshot` → `saveSnapshot` site (`src/App.tsx:89`) → `recordReadings` | New | AC-3 |
 | Score inputs | `getUsageHistory` (`src/lib/history.ts:14`) buckets + leaks → `weekInputs` | Reuses history and `burn.ts` | AC-2 |
+
+## Maintainer review (2026-12-12)
+
+Changes pushed on top of the contributor's branch by the maintainer (rsaz, with Claude Code). Each is covered by `leaderboard.check.ts`.
+
+| # | Finding | Change |
+|---|---|---|
+| R1 | Pace rewarded burning a limit to 100% at the reset: an incentive to spend quota for the score, against Checkup's waste targets, and easy to game once a global board exists. | `FULL_USE = 90`: a limit at 90% or more by its reset, never locked out, earns full pace. The last 10% earns nothing. The Pace card says so. |
+| R2 | A leak session's weight (its lifetime, `stats.rs`) was put whole into the week of its `lastAt`, so one long session could zero a week's Efficiency while the weeks it ran in looked clean. | `leakShare` splits the weight by time across `[firstAt, lastAt]`; each week counts the sessions that overlap it. |
+| R3 | Badges could be earned on estimated readings (backfill, or Tokai not running near the reset). | Quota Sniper needs a window read at its reset (`!estimated`). The global board (PRD-005) takes measured weeks only. |
+| R4 | The in-progress row showed XP it has not earned. | XP shows on ranked (closed) weeks only; the current row shows "–" with a tooltip. |
+| R5 | Cache hit was about 98% for nearly every Claude Code user, so it told nothing and confused the Efficiency card. | Removed from the card, the table and the stored inputs. |
+| R6 | Branch was 48 commits behind `main` with conflicts in `App.tsx` and `AnalyticsView.tsx`. | Merged `main`; kept main's refresh schedule, sidebar menu button and `legendSources` with the Leaderboard heading and recorder. |
+
+Decided by the maintainer: the name stays **Leaderboard** (a global board is planned, PRD-005); the `tokai.leaderboard.v1` storage is an approved exception to "no history of its own" (AGENTS.md). Left for the release: a Leaderboard tour on the landing page (`site/demo.js` plus a `figure.demo` in `site/index.html`). The demo is built from the latest stable tag, so a tour added before the release that carries the view would point at a view the demo does not have yet.
 
 ## Decisions
 

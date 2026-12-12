@@ -2,7 +2,7 @@ import { For, Show } from "solid-js";
 import { compact } from "../../lib/history";
 import { BADGES, type BadgeId, type Leaderboard, leagueFor, type WeekScore } from "../../lib/leaderboardScore";
 import { type Board, Card, Explained, LeagueBadge } from "./Leaderboard";
-import { cleanTip, hitText, paceTip, rowNote, scoreTip, weekLabel } from "./leaderboardTips";
+import { cleanTip, paceTip, rowNote, scoreTip, weekLabel } from "./leaderboardTips";
 
 /** Analytics → Leaderboard's ranked table of weeks and its achievements (PRD-004). */
 
@@ -47,10 +47,10 @@ function WeekRow(props: Row) {
         <Explained value={w.pace} tip={paceTip(w)} what="Pace" /> ·{" "}
         <Explained value={w.clean} tip={cleanTip(w)} what="Efficiency" />
       </td>
-      <td class="num">
-        {compact(w.inputs.tokens)} · {hitText(w.inputs.cacheHit)}
+      <td class="num">{compact(w.inputs.tokens)}</td>
+      <td class="num" title={w.current ? "XP counts once the week closes" : undefined}>
+        {w.ranked ? `${((w.score ?? 0) * 10).toLocaleString()} XP` : "–"}
       </td>
-      <td class="num">{w.ranked || w.current ? `${((w.score ?? 0) * 10).toLocaleString()} XP` : "–"}</td>
       <td>
         <span class="lb-chips">
           <For each={w.badges}>{(id) => <span class="lb-chip">{badgeOf(id)?.name}</span>}</For>
@@ -72,7 +72,7 @@ export function WeeksTable(props: { board: Board }) {
               <th>League</th>
               <th class="num">Score</th>
               <th class="num">Pace · Efficiency</th>
-              <th class="num">Tokens · Cache hit</th>
+              <th class="num">Tokens</th>
               <th class="num">XP</th>
               <th>Achievements</th>
             </tr>

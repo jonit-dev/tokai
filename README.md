@@ -119,7 +119,7 @@ Analytics is a normal window: resize it, or use the minimize, maximize and close
   </tr>
 </table>
 
-**Leaderboard**: your own weeks, ranked by one fair score from 0 to 100, with a league, XP, a streak and achievements. The score is 0.6 × Pace (how much of each weekly limit you used by its reset, less any time locked out) plus 0.4 × Efficiency (the share of Claude and Codex tokens outside leak sessions). Plan size, token volume and weekday rhythm do not change it, and hovering any score shows its formula. Nothing leaves your computer.
+**Leaderboard**: your own weeks, ranked by one fair score from 0 to 100, with a league, XP, a streak and achievements. The score is 0.6 × Pace (how much of each weekly limit you used by its reset, full marks at 90%, less any time locked out) plus 0.4 × Efficiency (the share of Claude and Codex tokens outside leak sessions). Burning the last of a limit earns nothing extra. Plan size, token volume and weekday rhythm do not change it, and hovering any score shows its formula. Nothing leaves your computer.
 
 <p align="center">
   <img src="docs/screenshots/leaderboard.png" alt="Analytics, Leaderboard view: your standing, efficiency, pace and your weeks ranked" width="640">

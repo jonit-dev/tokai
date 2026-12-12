@@ -1,6 +1,6 @@
 import { projectLimit, tokensBetween, weeklyOf } from "./burn.ts";
 import { type Leaderboard, scoreBoard, xpOf } from "./leaderboardScore.ts";
-import type { HourBucket, ProviderUsage, SourceId, UsageHistory, UsageSnapshot } from "./types.ts";
+import type { HourBucket, LeakSession, ProviderUsage, SourceId, UsageHistory, UsageSnapshot } from "./types.ts";
 
 /**
  * Leaderboard inputs (PRD-004): the user's weeks, each made of its weekly windows' final used %, its
@@ -65,9 +65,8 @@ export type WeekInputs = {
   leakWeight: number;
   leaks: number;
   activeDays: number;
-  /** Stats only, never score (F2): fresh tokens and the cache-hit share. */
+  /** A stat only, never score (F2): fresh tokens. */
   tokens: number;
-  cacheHit: number | null;
 };
 
 export type Store = { readings: Reading[]; weeks: WeekInputs[]; xpBanked: number };
@@ -101,7 +100,6 @@ const isWindow = (w: unknown): w is WindowInput =>
   typeof (w as WindowInput).estimated === "boolean";
 const isWeek = (w: unknown): w is WeekInputs =>
   nums(w, ["start", "cleanWeight", "leakWeight", "leaks", "activeDays", "tokens"]) &&
-  ((w as WeekInputs).cacheHit === null || num((w as WeekInputs).cacheHit)) &&
   Array.isArray((w as WeekInputs).windows) &&
   (w as WeekInputs).windows.every(isWindow);
 
@@ -251,6 +249,16 @@ function openWindows(
   });
 }
 
+/**
+ * The share of a leak session's weight that falls in [start, end): its weight is the whole
+ * session's (`stats.rs`), so a session that ran across weeks is split by time, not put in its last.
+ */
+export function leakShare(l: Pick<LeakSession, "firstAt" | "lastAt">, start: number, end: number): number {
+  const first = Math.min(l.firstAt, l.lastAt);
+  if (l.lastAt <= first) return l.lastAt >= start && l.lastAt < end ? 1 : 0;
+  return Math.max(0, Math.min(l.lastAt, end) - Math.max(first, start)) / (l.lastAt - first);
+}
+
 /** Every week from the history's first to this one, with the windows that end in it. */
 export function weekInputs(
   history: UsageHistory,
@@ -271,11 +279,11 @@ export function weekInputs(
     const end = weekEnd(start);
     const inWeek = buckets.filter((b) => b.hour >= start && b.hour < end);
     const clean = inWeek.filter((b) => b.source === "claude" || b.source === "codex");
-    const leaks = (history.leaks ?? []).filter((l) => l.lastAt >= start && l.lastAt < end);
+    const leaks = (history.leaks ?? [])
+      .map((l) => ({ weight: l.weight * leakShare(l, start, end) }))
+      .filter((l) => l.weight > 0);
     const days = new Set(inWeek.filter((b) => b.requests > 0).map((b) => new Date(b.hour * 1000).toDateString()));
     const total = (f: (b: HourBucket) => number) => inWeek.reduce((n, b) => n + f(b), 0);
-    const read = total((b) => b.cacheRead);
-    const fresh = total((b) => b.input + b.cacheWrite);
     weeks.push({
       start,
       windows: windows.filter((w) => w.end > start && w.end <= end),
@@ -284,7 +292,6 @@ export function weekInputs(
       leaks: leaks.length,
       activeDays: days.size,
       tokens: total((b) => b.input + b.output + b.cacheWrite),
-      cacheHit: read + fresh > 0 ? read / (read + fresh) : null,
     });
   }
   return weeks;

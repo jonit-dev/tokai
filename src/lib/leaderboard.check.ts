@@ -2,8 +2,16 @@
  * Self-check for the Leaderboard (PRD-004): fairness rules F1–F8, the meter recorder and the store.
  * Run: `node --import tsx --test src/lib/leaderboard.check.ts`.
  */
-import { readLeaderboard, readStore, recordReadings, type WeekInputs, weekEnd, weekStart } from "./leaderboard.ts";
-import { scoreBoard } from "./leaderboardScore.ts";
+import {
+  leakShare,
+  readLeaderboard,
+  readStore,
+  recordReadings,
+  type WeekInputs,
+  weekEnd,
+  weekStart,
+} from "./leaderboard.ts";
+import { FULL_USE, scoreBoard } from "./leaderboardScore.ts";
 import type { HourBucket, LeakSession, ProviderUsage, UsageHistory } from "./types.ts";
 
 const failures: string[] = [];
@@ -28,7 +36,8 @@ function bucket(source: HourBucket["source"], hour: number, tokens: number): Hou
   return { source, model: "m", hour, input: tokens, output: 0, cacheRead: 0, cacheWrite: 0, requests: 1, cents: 0 };
 }
 
-const leak = (lastAt: number, weight: number) => ({ source: "claude", lastAt, weight }) as LeakSession;
+const leak = (lastAt: number, weight: number, firstAt = lastAt) =>
+  ({ source: "claude", firstAt, lastAt, weight }) as LeakSession;
 const history = (buckets: HourBucket[], readAt: number, leaks: LeakSession[] = []): UsageHistory => ({
   buckets,
   sources: [],
@@ -85,9 +94,10 @@ function weekOne(buckets: HourBucket[], pct: number | null, leaks: LeakSession[]
 {
   const a = weekOne(work(END, 7, 1000), 80, [leak(wk(1) + DAY, 3000)]);
   const b = weekOne(work(END, 7, 2000), 80, [leak(wk(1) + DAY, 6000)]);
-  assert(a?.pace === 80 && a.clean !== null && a.clean < 100, `plan A: P ${a?.pace} C ${a?.clean}`);
+  // 80% of a FULL_USE (90%) target: P = 89.
+  assert(a?.pace === 89 && a.clean !== null && a.clean < 100, `plan A: P ${a?.pace} C ${a?.clean}`);
   assert(a?.score === b?.score && a?.clean === b?.clean, `F1: 2× limit gave S ${a?.score} vs ${b?.score}`);
-  assert(a?.score === Math.round(0.6 * 80 + 0.4 * (a?.clean ?? 0)), `S is not 0.6 P + 0.4 C: ${a?.score}`);
+  assert(a?.score === Math.round(0.6 * 89 + 0.4 * (a?.clean ?? 0)), `S is not 0.6 P + 0.4 C: ${a?.score}`);
 }
 
 // F2 through the backfill: 3× every token count with the same meter gives the same estimated week.
@@ -106,8 +116,8 @@ function weekOne(buckets: HourBucket[], pct: number | null, leaks: LeakSession[]
   const one = backfilled(1);
   const three = backfilled(3);
   assert(one?.inputs.windows[0]?.estimated, "a backfilled window is not marked estimated");
-  // 30% from 12k tokens: the 14k-token week before ends at 35%.
-  assert(one?.pace === 35, `backfill used the wrong ratio: P ${one?.pace}`);
+  // 30% from 12k tokens: the 14k-token week before ends at 35%, so P = 35 ÷ 90 = 39.
+  assert(one?.pace === 39, `backfill used the wrong ratio: P ${one?.pace}`);
   assert(one?.score === three?.score, `F2: 3× tokens gave S ${one?.score} vs ${three?.score}`);
 }
 
@@ -115,7 +125,7 @@ function weekOne(buckets: HourBucket[], pct: number | null, leaks: LeakSession[]
 {
   const five = weekOne(work(END, 5, 1400), 90);
   const seven = weekOne(work(END, 7, 1000), 90);
-  assert(five?.pace === 90 && seven?.pace === 90, `F3: P ${five?.pace} vs ${seven?.pace}`);
+  assert(five?.pace === 100 && seven?.pace === 100, `F3: P ${five?.pace} vs ${seven?.pace}`);
   // 100% two days before a 7-day reset: 100 × (1 − 48/168) = 71.
   const early = weekOne(work(END, 5, 1000), 100, [], END - 2 * DAY);
   assert(early?.pace === 71, `100% two days early should give P 71, gave ${early?.pace}`);
@@ -145,7 +155,7 @@ function weekOne(buckets: HourBucket[], pct: number | null, leaks: LeakSession[]
 // F4: a missing part hands its weight to the other.
 {
   const noClean = weekOne(work(END, 7, 1000, "agy"), 70);
-  assert(noClean?.clean === null && noClean.score === 70, `no Claude/Codex tokens: S ${noClean?.score}`);
+  assert(noClean?.clean === null && noClean.score === 78, `no Claude/Codex tokens: S ${noClean?.score}`);
   const noPace = weekOne(work(END, 7, 1000), null, [leak(wk(1) + DAY, 1000)]);
   assert(noPace?.pace === null && noPace.score === noPace.clean, `no weekly window: S ${noPace?.score}`);
 }
@@ -172,7 +182,6 @@ function weekOne(buckets: HourBucket[], pct: number | null, leaks: LeakSession[]
     leaks: 0,
     activeDays: days,
     tokens: 100,
-    cacheHit: null,
     ...extra,
   });
   const board = scoreBoard([week(0, 80), week(1, 80, 1), week(2, 80)], 0, wk(9));
@@ -193,27 +202,36 @@ function weekOne(buckets: HourBucket[], pct: number | null, leaks: LeakSession[]
   const mixed = scoreBoard([week(0, 100, 5, { windows: [week(0, 100).windows[0], side] })], 0, wk(9));
   assert(mixed.weeks[0].pace === 99, `F6: side plan moved P to ${mixed.weeks[0].pace}`);
   // Leagues, XP, badges.
-  const run = [95, 96, 97, 98].map((pct, k) => week(k, pct));
+  // Paces 96, 97, 98, 100: scores 98, 98, 99, 100.
+  const run = [86, 87, 88, 90].map((pct, k) => week(k, pct));
   const game = scoreBoard(run, 0, wk(9));
   assert(game.league?.name === "Token Legend" && game.league.next === null, `league ${JSON.stringify(game.league)}`);
-  const obsidian = scoreBoard([week(0, 80, 5, { cleanWeight: 0 }), week(1, 100, 5, { cleanWeight: 0 })], 0, wk(9));
+  const obsidian = scoreBoard([week(0, 72, 5, { cleanWeight: 0 }), week(1, 100, 5, { cleanWeight: 0 })], 0, wk(9));
   assert(
     obsidian.league?.name === "Obsidian" && obsidian.league.next?.gap === 5,
     `Obsidian: ${JSON.stringify(obsidian.league)}`,
   );
-  assert(game.xp === 10 * (97 + 98 + 98 + 99), `XP ${game.xp}`);
+  assert(game.xp === 10 * (98 + 98 + 99 + 100), `XP ${game.xp}`);
   assert(
     game.earned.fire === 1 && game.earned.pacemaker === 1 && game.earned.best === 2,
     `badges ${JSON.stringify(game.earned)}`,
   );
-  assert(game.earned.sniper === 4 && game.earned.clean === 4, `sniper/clean ${JSON.stringify(game.earned)}`);
+  // Only the window that reached FULL_USE without a lockout snipes.
+  assert(game.earned.sniper === 1 && game.earned.clean === 4, `sniper/clean ${JSON.stringify(game.earned)}`);
   const silver = scoreBoard([week(0, 30, 5, { cleanWeight: 0 }), week(1, 72, 5, { cleanWeight: 0 })], 0, wk(9));
-  assert(
-    silver.league?.name === "Silver" && silver.league.next?.gap === 14,
-    `Silver: ${JSON.stringify(silver.league)}`,
-  );
+  assert(silver.league?.name === "Silver" && silver.league.next?.gap === 8, `Silver: ${JSON.stringify(silver.league)}`);
   const current = scoreBoard([week(0, 90), week(1, 90)], 0, wk(1));
-  assert(current.current?.score !== null && !current.weeks[1].ranked && current.xp === 940, "the current week counted");
+  assert(
+    current.current?.score !== null && !current.weeks[1].ranked && current.xp === 1000,
+    "the current week counted",
+  );
+  // FULL_USE: the last stretch of a limit earns nothing extra, so burning it never pays.
+  const full = scoreBoard([week(0, FULL_USE), week(1, 100)], 0, wk(9));
+  assert(full.weeks[0].pace === 100 && full.weeks[1].pace === 100, `FULL_USE: ${full.weeks.map((w) => w.pace)}`);
+  // A badge is never earned on an estimate.
+  const guessed = week(0, 95);
+  guessed.windows[0].estimated = true;
+  assert(scoreBoard([guessed], 0, wk(9)).earned.sniper === 0, "Quota Sniper from an estimated window");
 }
 
 // Recorder and store: last reading, first 100%, drift, failed reads, restart, freeze (AC-3, F8).
@@ -245,6 +263,18 @@ function weekOne(buckets: HourBucket[], pct: number | null, leaks: LeakSession[]
   const xp = later.xp;
   const yearOn = readLeaderboard(null, { providers: [] }, wk(60), kv);
   assert(yearOn.xp === xp && !readStore(kv).weeks.some((w) => w.start === wk(1)), `XP went from ${xp} to ${yearOn.xp}`);
+}
+
+// A leak session that ran across two weeks counts in each by time, not all in its last week.
+{
+  const across = leak(wk(2) + DAY, 2000, wk(2) - DAY);
+  assert(leakShare(across, wk(1), wk(2)) === 0.5 && leakShare(across, wk(2), wk(3)) === 0.5, "leak split");
+  const buckets = [...work(wk(2), 7, 1000), ...work(wk(3), 7, 1000)];
+  const board = readLeaderboard(history(buckets, wk(3) + DAY, [across]), { providers: [] }, wk(3) + DAY, memory());
+  const w1 = board.weeks.find((w) => w.inputs.start === wk(1))?.inputs;
+  const w2 = board.weeks.find((w) => w.inputs.start === wk(2))?.inputs;
+  assert(w1?.leakWeight === 1000 && w2?.leakWeight === 1000, `split: ${w1?.leakWeight} / ${w2?.leakWeight}`);
+  assert(w1?.leaks === 1 && w2?.leaks === 1, "the session is not counted in both weeks");
 }
 
 // Bad stored data is dropped, never thrown.

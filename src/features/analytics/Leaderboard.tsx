@@ -9,12 +9,12 @@ import InfoTip from "../../components/InfoTip";
 import { compact } from "../../lib/history";
 import type { CardId } from "../../lib/layout";
 import { readLeaderboard } from "../../lib/leaderboard";
-import { BADGES, LEAGUES, type Leaderboard, type League, type WeekScore } from "../../lib/leaderboardScore";
+import { BADGES, FULL_USE, LEAGUES, type Leaderboard, type League, type WeekScore } from "../../lib/leaderboardScore";
 import type { UsageHistory, UsageSnapshot } from "../../lib/types";
 import "../../styles/live.css";
 import "../../styles/leaderboard.css";
 import { arc, G, polar } from "./BurnGauge";
-import { cleanTip, fmt, guess, hitText, paceTip, scoreTip, shown, weekLabel } from "./leaderboardTips";
+import { cleanTip, fmt, guess, paceTip, scoreTip, shown, weekLabel } from "./leaderboardTips";
 
 /**
  * Analytics → Leaderboard (PRD-004): the user's own weeks against each other. Every score shows its
@@ -211,14 +211,8 @@ export function CleanCard(props: { board: Board; onCheckup: () => void }) {
                 color="var(--tokai-warn)"
               />
             </Show>
-            <ShareRow
-              label="Cache hit · stat only"
-              value={hitText(w.inputs.cacheHit)}
-              pct={(w.inputs.cacheHit ?? 0) * 100}
-              color="var(--tokai-accent)"
-            />
             <p class="lb-foot">
-              {compact(w.inputs.tokens)} tokens {when(w)}. Tokens and cache hit never add to the score.{" "}
+              {compact(w.inputs.tokens)} tokens {when(w)}. Token volume never adds to the score.{" "}
               <button class="lb-link" type="button" onClick={props.onCheckup}>
                 Open Checkup
               </button>
@@ -240,7 +234,7 @@ function BestTick(props: { f: number }) {
 export function PaceCard(props: { board: Board }) {
   const tone = (p: number) => (p >= 80 ? "var(--tokai-good)" : p >= 50 ? "var(--tokai-warn)" : "var(--tokai-bad)");
   return (
-    <Card title="Pace" sub="Quota used at each reset, less time locked out" board={props.board}>
+    <Card title="Pace" sub="Value from your plan: quota used by each reset, less time locked out" board={props.board}>
       {(b) => {
         const w = shown(b);
         const p = w?.pace ?? null;
@@ -270,7 +264,10 @@ export function PaceCard(props: { board: Board }) {
               {plural(w.inputs.windows.length, "weekly limit")} reset {w.current ? "this week" : "that week"} ·{" "}
               {guess(w) || "read"}
             </div>
-            <p class="lb-foot lb-center">100 means every weekly limit was fully used at its reset, never locked out.</p>
+            <p class="lb-foot lb-center">
+              100 means every weekly limit reached {FULL_USE}% by its reset, never locked out. The last {100 - FULL_USE}
+              % earns nothing extra.
+            </p>
           </>
         );
       }}

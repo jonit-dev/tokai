@@ -10,6 +10,11 @@ import type { WeekInputs, WindowInput } from "./leaderboard.ts";
 const MIN_DAYS = 2;
 /** P's share of S; C takes the rest. A missing part hands its share to the other (F4). */
 export const PACE_SHARE = 0.6;
+/**
+ * A weekly limit used to this % by its reset earns full pace. The last stretch earns nothing extra,
+ * so the score never asks for quota burned for its own sake, and ending with a margin is perfect.
+ */
+export const FULL_USE = 90;
 /** A ranked week at or above this keeps the streak going. */
 const STREAK_SCORE = 70;
 const RECENT_WEEKS = 4;
@@ -17,7 +22,12 @@ const RECENT_WEEKS = 4;
 export type BadgeId = "sniper" | "clean" | "pacemaker" | "best" | "fire";
 
 export const BADGES: { id: BadgeId; name: string; rule: string; glyph: string }[] = [
-  { id: "sniper", name: "Quota Sniper", rule: "A weekly limit ends at 95% or more, never locked out.", glyph: "◎" },
+  {
+    id: "sniper",
+    name: "Quota Sniper",
+    rule: `A weekly limit read at its reset ends at ${FULL_USE}% or more, never locked out.`,
+    glyph: "◎",
+  },
   { id: "clean", name: "Clean Sheet", rule: "Efficiency 100: a ranked week with no leak session.", glyph: "✦" },
   { id: "pacemaker", name: "Pacemaker", rule: "Pace 90 or more for 3 ranked weeks in a row.", glyph: "◆" },
   { id: "best", name: "Personal Best", rule: "A week scores higher than every earlier week.", glyph: "★" },
@@ -63,9 +73,12 @@ export type Leaderboard = {
   earned: Record<BadgeId, number>;
 };
 
-/** One window: the used % at the reset, less the share of the window spent locked out (F3). */
+/**
+ * One window: the used % at the reset as a share of FULL_USE (capped at 100), less the share of the
+ * window spent locked out (F3).
+ */
 export function windowPace(w: WindowInput): number {
-  return Math.min(w.pct, 100) * Math.max(0, 1 - w.lockedHours / w.windowHours);
+  return Math.min((100 * w.pct) / FULL_USE, 100) * Math.max(0, 1 - w.lockedHours / w.windowHours);
 }
 
 /** The windows' paces, each weighted by its tool's tokens at price ratios (F6). */
@@ -121,9 +134,10 @@ export function scoreBoard(inputs: WeekInputs[], xpBanked: number, currentStart:
       w.badges.push(id);
       earned[id]++;
     };
+    // Read at the reset, never estimated: a badge is not earned on a guess.
     badge(
       "sniper",
-      w.inputs.windows.some((x) => x.pct >= 95 && x.lockedHours === 0),
+      w.inputs.windows.some((x) => !x.estimated && x.pct >= FULL_USE && x.lockedHours === 0),
     );
     badge("clean", w.clean !== null && w.inputs.leakWeight === 0);
     paceRun = w.pace !== null && w.pace >= 90 ? paceRun + 1 : 0;
