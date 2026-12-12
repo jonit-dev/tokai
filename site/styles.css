@@ -464,4 +464,13 @@
 @media (max-width: 40rem) {
   .footer__links { flex-wrap: wrap; gap: var(--space-xs) var(--space-lg); }
   .nav__links a:not(.sponsor):first-child { display: none; }
+  /* The menu shrinks with the gutter, so the wordmark and links stay on one line. */
+  .nav__links { gap: var(--space-md); font-size: var(--text-sm); }
+  .wordmark { gap: var(--space-xs); font-size: var(--text-md); }
+  .wordmark__mark { width: 28px; height: 28px; }
+}
+/* Small phones: Sponsor is its heart alone (the link keeps its name, aria-label). */
+@media (max-width: 26rem) {
+  .nav__links { gap: var(--space-sm); }
+  .nav__links .sponsor { font-size: 0; gap: 0; }
 }

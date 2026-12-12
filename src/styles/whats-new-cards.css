@@ -1,0 +1,297 @@
+/* What's new: the deck of cards after the intro (src/features/whatsnew/Slides.tsx). */
+
+.wn-steps {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+}
+
+.wn-step {
+  position: relative;
+  flex: 1;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.wn-step::before,
+.wn-step::after {
+  position: absolute;
+  top: 6px;
+  right: 0;
+  left: 0;
+  height: 4px;
+  border-radius: 99px;
+  content: "";
+}
+
+.wn-step::before {
+  background: color-mix(in srgb, var(--tokai-fg) 14%, transparent);
+}
+
+.wn-step::after {
+  background: var(--tokai-fg);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.wn-step.is-done::after,
+.wn-step.is-current::after {
+  transform: scaleX(1);
+}
+
+.wn-step.is-current::after {
+  background: linear-gradient(90deg, var(--series-cursor), var(--series-agy));
+}
+
+/* ---- The deck ---- */
+
+.wn-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 12px 0 18px;
+}
+
+.wn-deck,
+.wn-card {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--tokai-border-soft);
+  border-radius: 18px;
+}
+
+.wn-deck {
+  background: color-mix(in srgb, var(--tokai-card) 70%, transparent);
+}
+
+.wn-deck--1 {
+  opacity: 0.55;
+  transform: translateY(8px) scale(0.955);
+}
+
+.wn-deck--2 {
+  opacity: 0.3;
+  transform: translateY(15px) scale(0.91);
+}
+
+.wn-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 14px 16px 12px;
+  background: color-mix(in srgb, var(--tokai-card) 94%, transparent);
+  box-shadow:
+    0 18px 40px -18px rgba(0, 0, 0, 0.6),
+    var(--tokai-inset);
+}
+
+.wn-card--next {
+  animation: wn-in-next 540ms cubic-bezier(0.2, 0.9, 0.25, 1.08) both;
+}
+
+.wn-card--back {
+  animation: wn-in-back 540ms cubic-bezier(0.2, 0.9, 0.25, 1.08) both;
+}
+
+.wn-card__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  animation: fx-fade 400ms ease 120ms both;
+}
+
+.wn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.wn-chip--feature {
+  background: color-mix(in srgb, var(--tokai-accent) 16%, transparent);
+  color: var(--tokai-accent);
+}
+
+.wn-chip--fix {
+  background: color-mix(in srgb, var(--tokai-good) 15%, transparent);
+  color: var(--tokai-good);
+}
+
+.wn-chip--version {
+  border: 1px solid var(--tokai-border-soft);
+  color: var(--tokai-muted);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.wn-card__count {
+  margin-left: auto;
+  color: var(--tokai-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wn-card__art {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  margin: 4px 0 6px;
+}
+
+.wn-card__art .fx-sigil {
+  width: 184px;
+  height: 184px;
+}
+
+/* A feature's picture and text sit in the middle of the card, the chips on top. */
+.wn-card--feature .wn-card__head {
+  margin-bottom: auto;
+}
+
+.wn-card__title {
+  margin: 2px 0 8px;
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.22;
+}
+
+.wn-word {
+  display: inline-block;
+  white-space: pre;
+  animation: wn-word 560ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(220ms + var(--i) * 45ms) both;
+}
+
+.wn-card__body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 18px;
+  color: var(--tokai-muted);
+  font-size: 13px;
+  line-height: 1.55;
+  user-select: text;
+  scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 26px), transparent);
+  mask-image: linear-gradient(to bottom, black calc(100% - 26px), transparent);
+  animation: fx-rise 600ms ease 450ms both;
+}
+
+.wn-card--feature .wn-card__body {
+  margin-bottom: auto;
+}
+
+.wn-card__body p {
+  margin: 0;
+}
+
+.wn-card strong {
+  color: var(--tokai-fg);
+  font-weight: 650;
+}
+
+.wn-card code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--tokai-fg) 9%, transparent);
+  color: var(--tokai-fg);
+  font-family: var(--tokai-mono);
+  font-size: 0.92em;
+}
+
+.rich-link {
+  border-bottom: 1px solid color-mix(in srgb, var(--tokai-accent) 40%, transparent);
+  color: var(--tokai-accent);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.rich-link--mention {
+  font-weight: 650;
+}
+
+/* ---- Navigation ---- */
+
+.wn-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.wn-nav__count {
+  flex: 1;
+  color: var(--tokai-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.wn-nav__back,
+.wn-nav__next {
+  padding: 9px 16px;
+  border-radius: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: transform 160ms ease;
+}
+
+.wn-nav__back {
+  border: 1px solid var(--tokai-border-soft);
+  background: transparent;
+  color: var(--tokai-muted);
+}
+
+.wn-nav__next {
+  border: 0;
+  background: var(--tokai-fg);
+  color: var(--tokai-bg);
+  font-weight: 750;
+}
+
+.wn-nav__next.is-final {
+  background: linear-gradient(
+    120deg,
+    var(--series-cursor),
+    var(--series-agy),
+    var(--series-claude),
+    var(--series-cursor)
+  );
+  background-size: 300% 100%;
+  animation: fx-sheen 6s linear infinite;
+}
+
+.wn-nav__next:hover,
+.wn-nav__back:hover {
+  transform: translateY(-1px);
+}
+
+@keyframes wn-in-next {
+  from {
+    opacity: 0;
+    transform: translateX(64px) rotate(4deg) scale(0.96);
+  }
+}
+
+@keyframes wn-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-64px) rotate(-4deg) scale(0.96);
+  }
+}
+
+@keyframes wn-word {
+  from {
+    opacity: 0;
+    filter: blur(5px);
+    transform: translateY(9px);
+  }
+}

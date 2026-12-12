@@ -3,7 +3,8 @@
  * (Node 22.18+ strips the types). Prints "history checks passed" or throws on the first failure.
  */
 import { columns, inRange, mergeHistory, sourceNotes } from "./history.ts";
-import type { HourBucket, UsageHistory } from "./types.ts";
+import { presentSources } from "./presentSources.ts";
+import type { HourBucket, ProviderUsage, UsageHistory } from "./types.ts";
 
 const failures: string[] = [];
 function assert(ok: unknown, msg: string) {
@@ -110,6 +111,40 @@ env.TZ = "America/Los_Angeles";
   assert(notes.includes("Cursor failed"), `a first-read failure is not mentioned: "${notes}"`);
   const ok = sourceNotes([{ source: "codex", status: "ok", note: "3 sessions read" }], names, 0);
   assert(ok === "", `an ok source adds a note: "${ok}"`);
+}
+
+// #75: legends and the sidebar list only the tools the user has.
+{
+  const provider = (source: ProviderUsage["source"], status: ProviderUsage["status"]): ProviderUsage => ({
+    id: source,
+    name: source,
+    symbol: "",
+    plan: "",
+    source,
+    limits: [],
+    confidence: "high",
+    status,
+  });
+  const providers = [
+    provider("claude", "not_set_up"),
+    provider("codex", "connected"),
+    provider("cursor", "connected"),
+    provider("opencode", "not_set_up"),
+    provider("agy", "error"),
+  ];
+  const quiet = presentSources({ providers }, [bucket("codex", 0, 10)]);
+  assert(
+    quiet.join() === "codex,cursor,agy",
+    `set up tools (even with no tokens, even failing) and no others, got ${quiet.join()}`,
+  );
+  const left = presentSources({ providers }, [bucket("claude", 0, 5)]);
+  assert(left.includes("claude"), "a tool that is not set up but left tokens lost its legend entry");
+  const missing = presentSources({ providers: [provider("codex", "connected")] }, []);
+  assert(missing.join() === "codex", `a tool missing from a loaded snapshot is not set up, got ${missing.join()}`);
+  const checking = presentSources({ providers: [provider("codex", "connected")], pending: ["cursor"] }, []);
+  assert(checking.includes("cursor"), "a tool still being checked dropped out");
+  const first = presentSources({ providers: [] }, []);
+  assert(first.length === 5, "with no snapshot yet every tool counts");
 }
 
 if (failures.length) throw new Error(`history checks failed:\n${failures.join("\n")}`);

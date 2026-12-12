@@ -1,0 +1,42 @@
+/* What's new (whats-new/index.html): the guide's layout (docs.css), one section per release. */
+
+.release + .release {
+  margin-top: var(--space-xl);
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+.release h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-variant-numeric: tabular-nums;
+}
+.release__badge {
+  padding: 0.15em 0.6em;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--color-accent) 18%, transparent);
+  color: var(--color-accent);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.doc .release__meta {
+  margin-top: var(--space-2xs);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+.doc .release__meta a { color: var(--color-muted); }
+.doc .release__kind {
+  margin-top: var(--space-lg);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.doc .release__thanks,
+.doc .release__pending {
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-inner);
+  background: var(--color-paper-2);
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}

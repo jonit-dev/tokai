@@ -1,0 +1,83 @@
+name: Bug report
+description: Something in Tokai is wrong, missing or broken.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The details below let us reproduce it without a round of questions.
+        **Remove tokens, emails and account ids** from anything you paste.
+  - type: input
+    id: version
+    attributes:
+      label: Tokai version
+      description: Shown beside the **tokai** name in the panel, e.g. 1.10.0.
+      placeholder: "1.10.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Linux
+        - macOS
+        - Windows
+    validations:
+      required: true
+  - type: input
+    id: desktop
+    attributes:
+      label: Linux desktop (Linux only)
+      description: Desktop or compositor, session type, and the output of `echo $GDK_BACKEND`.
+      placeholder: "GNOME on Wayland · GDK_BACKEND empty   /   Hyprland (Omarchy) · wayland,x11,*"
+  - type: dropdown
+    id: tools
+    attributes:
+      label: Which tools does it involve?
+      multiple: true
+      options:
+        - Claude Code
+        - Codex
+        - Cursor
+        - OpenCode
+        - Antigravity
+        - Not tool-specific
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Screenshots help a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the panel
+        2. …
+  - type: textarea
+    id: dashboard
+    attributes:
+      label: Numbers look wrong? What the tool's own dashboard shows
+      description: The figure in the tool's own usage page next to Tokai's, for the same limit.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (optional)
+      description: Run Tokai from a terminal and paste what it prints around the problem.
+      render: shell
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed tokens, emails and account ids from what I pasted.
+          required: true

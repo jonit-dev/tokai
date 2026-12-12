@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Mondays on main: always builds (scripts/ci-plan.mjs), so main's caches are
+  # saved again after a new stable Rust, and its new lints show up here first.
+  schedule:
+    - cron: "7 5 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,6 +18,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Whether the platform jobs have anything to prove (scripts/ci-plan.mjs):
+  # not for docs-only changes, nor for a merge to main whose exact merge
+  # already passed on its pull request. Any doubt builds.
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # find the pull request's passing run
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      reason: ${{ steps.plan.outputs.reason }}
+      base: ${{ steps.plan.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none # trees are enough for a list of changed files
+
+      - id: plan
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/ci-plan.mjs
+
   # Every commit the run can see (the whole history, and a pull request's own
   # commits) is scanned for secrets. Rules: .gitleaks.toml. Reviewed false
   # positives: .gitleaksignore. The binary is pinned by version and checksum,
@@ -66,8 +96,16 @@ jobs:
         working-directory: src-tauri
         run: cargo machete
 
+  # Each step runs only when the plan says so; the job itself always runs and
+  # reports, because the required checks are these job names.
   check:
     name: ${{ matrix.os }}
+    needs: plan
+    env:
+      BUILD: ${{ needs.plan.outputs.build }}
+      # File and line in a test's backtrace, without full debug info: a smaller
+      # target folder to cache and restore, and faster links.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     strategy:
       fail-fast: false
       matrix:
@@ -75,10 +113,17 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
+      - name: Plan
+        shell: bash
+        env:
+          REASON: ${{ needs.plan.outputs.reason }}
+        run: echo "$REASON"
+
       - uses: actions/checkout@v4
+        if: env.BUILD == 'true'
 
       - name: Linux system libraries (WebKitGTK, tray, D-Bus for the keyring)
-        if: runner.os == 'Linux'
+        if: env.BUILD == 'true' && runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -86,11 +131,13 @@ jobs:
             librsvg2-dev libsoup-3.0-dev libdbus-1-dev pkg-config build-essential
 
       - uses: actions/setup-node@v4
+        if: env.BUILD == 'true'
         with:
           node-version: 22
           cache: npm
 
       - name: Install scripts
+        if: env.BUILD == 'true'
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then
@@ -102,32 +149,33 @@ jobs:
           fi
 
       - name: Frontend install
+        if: env.BUILD == 'true'
         run: npm ci
-
-      - name: Frontend typecheck
-        run: |
-          npx tsc --noEmit -p .
-          npx tsc --noEmit -p tsconfig.node.json
 
       # Also produces dist/, which the Tauri crate embeds at compile time.
       - name: Frontend build
+        if: env.BUILD == 'true'
         run: npm run build
 
       - uses: dtolnay/rust-toolchain@stable
+        if: env.BUILD == 'true'
         with:
           components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@v2
+        if: env.BUILD == 'true'
         with:
           workspaces: src-tauri
 
       - name: Rust format
+        if: env.BUILD == 'true'
         working-directory: src-tauri
         run: cargo fmt --check
 
       # Warnings fail the build on Linux, the verified platform. Elsewhere they are
       # reported but do not block, until macOS and Windows have been exercised.
       - name: Rust lint
+        if: env.BUILD == 'true'
         working-directory: src-tauri
         shell: bash
         run: |
@@ -139,5 +187,21 @@ jobs:
 
       # Live tests (real sign-ins, real provider calls) stay off: TOKAI_LIVE_TESTS is unset.
       - name: Rust tests
+        if: env.BUILD == 'true'
         working-directory: src-tauri
         run: cargo test
+
+  # A pull request that passed leaves a mark for the main it merged onto, so
+  # the push of that same merge to main need not build it again (plan).
+  verified:
+    name: verified
+    needs: [plan, secrets, quality, check]
+    if: github.event_name == 'pull_request' && !cancelled() && !contains(needs.*.result, 'failure')
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ github.event.pull_request.head.sha }}" > verified.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-verified-${{ needs.plan.outputs.base }}
+          path: verified.txt
+          retention-days: 7

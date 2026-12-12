@@ -1,0 +1,154 @@
+/* The Analytics sidebar: Sources and Views, and its drawer in narrow windows (#68). */
+
+.analytics__sidebar {
+  background: var(--tokai-sidebar);
+  border-right: 1px solid var(--tokai-border-soft);
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.side__group-label {
+  color: var(--tokai-muted);
+  font-size: 11px;
+  padding: 0 10px 8px;
+}
+
+.side__btn {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--tokai-muted);
+  border-radius: 11px;
+  padding: 9px 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  text-align: left;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.side__btn.is-active {
+  background: color-mix(in srgb, var(--tokai-accent) 14%, rgba(255, 255, 255, 0.04));
+  color: var(--tokai-fg);
+}
+
+.side__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tokai-muted);
+}
+
+.side__dot.claude {
+  background: var(--series-claude);
+}
+.side__dot.codex {
+  background: var(--series-codex);
+}
+.side__dot.cursor {
+  background: var(--series-cursor);
+}
+.side__dot.opencode {
+  background: var(--series-opencode);
+}
+.side__dot.agy {
+  background: var(--series-agy);
+}
+
+/* Tools that are not set up: after the others, muted, with a hollow dot. */
+.side__btn.is-absent {
+  color: color-mix(in srgb, var(--tokai-muted) 70%, transparent);
+  font-weight: 500;
+}
+
+.side__btn.is-absent:hover {
+  color: var(--tokai-muted);
+}
+
+.side__btn.is-first-absent {
+  margin-top: 10px;
+}
+
+.side__btn.is-absent .side__dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tokai-muted) 70%, transparent);
+}
+
+/* Narrow windows only (see the media query below): opens the sidebar as a drawer. */
+.analytics__menu,
+.analytics__scrim {
+  display: none;
+}
+
+.analytics__menu {
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+  padding: 6px 11px 6px 9px;
+  border: 1px solid var(--tokai-border-soft);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--tokai-fg);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.analytics__menu svg {
+  width: 15px;
+  height: 15px;
+}
+
+.analytics__menu:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.analytics__menu:focus-visible {
+  outline: 2px solid var(--tokai-accent);
+  outline-offset: 1px;
+}
+
+@media (max-width: 980px) {
+  /* The sidebar becomes a drawer over the content, opened by Sources & views (#68). */
+  .analytics__sidebar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 20;
+    width: 240px;
+    overflow-y: auto;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 160ms ease,
+      visibility 0s linear 160ms;
+  }
+
+  .analytics__sidebar.is-open {
+    transform: none;
+    visibility: visible;
+    box-shadow: 12px 0 32px rgba(0, 0, 0, 0.35);
+    transition: transform 160ms ease;
+  }
+
+  .analytics__scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 19;
+    background: color-mix(in srgb, var(--tokai-bg) 55%, transparent);
+  }
+
+  .analytics__menu {
+    display: inline-flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analytics__sidebar,
+  .analytics__sidebar.is-open {
+    transition: none;
+  }
+}

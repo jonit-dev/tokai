@@ -1,8 +1,14 @@
+import { Show } from "solid-js";
+import { limitPace } from "../lib/limitPace";
+import type { UsageLimit } from "../lib/types";
 import { usageTone } from "../lib/usageTone";
+import "../styles/progress.css";
 
 type ProgressBarProps = {
   usedPercent: number;
   tone?: "accent" | "semantic" | "muted";
+  /** Share of the limit's window gone (0–1, `limitPace`): the even-pace mark. None without a known window. */
+  pace?: number | null;
 };
 
 function toneFor(usedPercent: number, mode: "accent" | "semantic" | "muted"): string {
@@ -24,6 +30,25 @@ export default function ProgressBar(props: ProgressBarProps) {
           "background-color": toneFor(clamped(), mode()),
         }}
       />
+      <Show when={props.pace != null}>
+        <span class="progress__tick" style={{ left: `${(props.pace ?? 0) * 100}%` }} title="Even pace" />
+      </Show>
     </div>
+  );
+}
+
+/** A limit's bar: colored by level, with the even-pace mark when its window is known. */
+export function LimitBar(props: { limit: UsageLimit }) {
+  return <ProgressBar usedPercent={props.limit.usedPercent} tone="semantic" pace={limitPace(props.limit)?.elapsed} />;
+}
+
+/** A panel row's bar: muted with no figure, else like `LimitBar` (the mark only when the row has its limit). */
+export function MeterBar(props: { usedPercent: number | null; limit?: UsageLimit }) {
+  return (
+    <ProgressBar
+      usedPercent={props.usedPercent ?? 0}
+      tone={props.usedPercent == null ? "muted" : "semantic"}
+      pace={props.limit ? limitPace(props.limit)?.elapsed : null}
+    />
   );
 }

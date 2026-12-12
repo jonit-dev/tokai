@@ -3,7 +3,7 @@
  * `node src/lib/trayStatus.check.ts` (Node 22.18+ strips the types).
  */
 
-import { TOOLTIP_MAX, trayStatus } from "./trayStatus.ts";
+import { cadence, TOOLTIP_MAX, trayStatus } from "./trayStatus.ts";
 import type { ProviderUsage, UsageLimit, UsageSnapshot } from "./types.ts";
 
 const failures: string[] = [];
@@ -187,6 +187,45 @@ const snap = (providers: ProviderUsage[]) => ({ providers }) as unknown as Usage
     snap([tool("codex", "Codex", [limit("Weekly limit", 40, undefined, "4d 1h")], { heroLabel: "Weekly limit" })]),
   );
   assert(tooltip === "Tokai\nCodex 40% · resets in 4d 1h", `one tool, got ${JSON.stringify(tooltip)}`);
+}
+
+// #74: the reset's kind follows the countdown, from the main limit's own window.
+{
+  const H = 3600;
+  const D = 24 * H;
+  assert(cadence(5 * H) === "5-hour", `5 h window: ${cadence(5 * H)}`);
+  assert(cadence(D) === "daily" && cadence(7 * D) === "weekly", "a day and a week");
+  assert(cadence(30 * D) === "monthly" && cadence(28 * D) === "monthly" && cadence(31 * D) === "monthly", "a month");
+  assert(cadence(undefined) === null && cadence(0) === null, "unknown window: no tag");
+  assert(cadence(14 * D) === null, "a two-week window is none of the kinds: no tag rather than a guess");
+
+  const timed = (label: string, used: number, resetsIn: string, windowSecs?: number): UsageLimit => ({
+    ...limit(label, used, undefined, resetsIn),
+    windowSecs,
+  });
+  const three = [
+    tool("codex", "Codex", [timed("5-hour limit", 3, "3h 30m", 5 * H), timed("Weekly limit", 1, "6d", 7 * D)], {
+      heroLabel: "5-hour limit",
+    }),
+    tool("cursor", "Cursor", [timed("Cursor models", 5, "28d 11h", 30 * D)], { heroLabel: "Cursor models" }),
+    tool("agy", "Antigravity", [timed("Gemini weekly", 100, "2d 4h", 7 * D)], { heroLabel: "Gemini weekly" }),
+  ];
+  const { tooltip, menu } = trayStatus(snap(three));
+  assert(
+    tooltip ===
+      "Tokai\nCodex 3% · resets in 3h 30m (5-hour)\nCursor 5% · resets in 28d 11h (monthly)\nAntigravity 100% · resets in 2d 4h (weekly)",
+    `the screenshot's three tools, got ${JSON.stringify(tooltip)}`,
+  );
+  assert(!menu.includes("("), `the Linux menu line stays compact: ${menu}`);
+  // No window known: the countdown alone.
+  const bare = trayStatus(snap([tool("codex", "Codex", [limit("Weekly limit", 40, undefined, "4d 1h")])])).tooltip;
+  assert(bare === "Tokai\nCodex 40% · resets in 4d 1h", `no window, no tag: ${JSON.stringify(bare)}`);
+  // Too long with the kinds: they go first; the countdowns and a full side pool stay.
+  const grok = timed("Grok Bot weekly", 94, "2d 9h", 7 * D);
+  const crowded = trayStatus(snap([three[0], { ...three[1], limits: [...three[1].limits, grok] }, three[2]])).tooltip;
+  assert(crowded.length <= TOOLTIP_MAX, `crowded tooltip is ${crowded.length} long`);
+  assert(crowded.includes("Grok Bot weekly 94%"), `a limit at the warning line is still named: ${crowded}`);
+  assert(!crowded.includes("(weekly)") && crowded.includes("resets in"), `kinds dropped before resets: ${crowded}`);
 }
 
 if (failures.length) throw new Error(`trayStatus checks failed:\n${failures.join("\n")}`);

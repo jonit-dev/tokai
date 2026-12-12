@@ -321,7 +321,8 @@ pub(crate) fn save_index<T: Serialize>(name: &str, index: &T) {
     if fs::create_dir_all(dir).is_err() {
         return;
     }
-    let tmp = dir.join(format!(".{name}.tmp"));
+    // One temp file per process: the panel and `tokai --mcp` / `--json` can save at once.
+    let tmp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
     if let Ok(body) = serde_json::to_vec(index) {
         if fs::write(&tmp, body).is_ok() {
             let _ = fs::rename(&tmp, &path);

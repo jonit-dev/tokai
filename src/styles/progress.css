@@ -1,0 +1,27 @@
+/* The panel's limit bars (ProgressBar), with the even-pace mark where the window is known (#76). */
+
+.progress {
+  position: relative;
+  height: 7px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.progress__fill {
+  height: 100%;
+  border-radius: inherit;
+  transition: width 180ms ease;
+}
+
+/* Where an even pace would be now: the same mark as Analytics → Limits (.meter__tick). */
+.progress__tick {
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: 11px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--tokai-fg);
+  opacity: 0.75;
+}

@@ -1,0 +1,36 @@
+name: Feature request
+description: An idea that would make Tokai more useful.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome. Start from the problem: knowing what gets in your way helps us find a fix that fits everyone, which may differ from the first idea.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Your idea
+      description: How you picture it working. Screenshots or sketches are welcome.
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who would use it?
+      description: It helps us weigh it against the rest. A request for one setup is fine, just say so.
+      options:
+        - Everyone who uses Tokai
+        - People on one system or desktop (say which below)
+        - People who use one coding tool (say which below)
+        - Mostly my own setup
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything you tried instead

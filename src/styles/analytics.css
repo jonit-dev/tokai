@@ -88,68 +88,10 @@
 }
 
 .analytics__shell {
+  position: relative;
   display: grid;
   grid-template-columns: 220px 1fr;
   min-height: 0;
-}
-
-.analytics__sidebar {
-  background: var(--tokai-sidebar);
-  border-right: 1px solid var(--tokai-border-soft);
-  padding: 16px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-}
-
-.side__group-label {
-  color: var(--tokai-muted);
-  font-size: 11px;
-  padding: 0 10px 8px;
-}
-
-.side__btn {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: var(--tokai-muted);
-  border-radius: 11px;
-  padding: 9px 10px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  cursor: pointer;
-  text-align: left;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.side__btn.is-active {
-  background: color-mix(in srgb, var(--tokai-accent) 14%, rgba(255, 255, 255, 0.04));
-  color: var(--tokai-fg);
-}
-
-.side__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--tokai-muted);
-}
-
-.side__dot.claude {
-  background: var(--series-claude);
-}
-.side__dot.codex {
-  background: var(--series-codex);
-}
-.side__dot.cursor {
-  background: var(--series-cursor);
-}
-.side__dot.opencode {
-  background: var(--series-opencode);
-}
-.side__dot.agy {
-  background: var(--series-agy);
 }
 
 .analytics__main {
@@ -406,10 +348,6 @@
 @media (max-width: 980px) {
   .analytics__shell {
     grid-template-columns: 1fr;
-  }
-
-  .analytics__sidebar {
-    display: none;
   }
 
   .kpi-grid,

@@ -114,11 +114,18 @@ pub(crate) fn reposition_panel(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub(crate) fn fit_panel_height(app: AppHandle, height: f64) -> Result<(), String> {
+pub(crate) fn fit_panel_height(app: AppHandle, height: f64) -> Result<f64, String> {
     window::fit_panel_height(&app, height).map_err(|e| e.to_string())
 }
 
+/// The pointer reached the panel: on Hyprland, Sway and the like it may now fold on focus loss (#95).
+#[tauri::command]
+pub(crate) fn panel_visited() {
+    window::panel_visited();
+}
+
 /// Cut the panel window to the panel's rounded rectangle (Linux; see `window::set_panel_shape`).
+/// False when the window manager ignores the shape: the panel then draws itself square.
 #[tauri::command]
 pub(crate) fn set_panel_shape(
     app: AppHandle,
@@ -127,7 +134,7 @@ pub(crate) fn set_panel_shape(
     width: f64,
     height: f64,
     radius: f64,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     window::set_panel_shape(&app, x, y, width, height, radius).map_err(|e| e.to_string())
 }
 
@@ -254,4 +261,38 @@ pub(crate) fn send_test_notification(app: AppHandle) -> Result<(), String> {
         "Tokai test notification",
         "Alerts will look like this.",
     )
+}
+
+/// Asks GitHub whether a newer signed version is waiting (async: off the main thread).
+#[tauri::command]
+pub(crate) async fn check_for_update(
+    app: AppHandle,
+) -> Result<Option<crate::update::Available>, String> {
+    crate::update::check(&app).await
+}
+
+/// Downloads and installs the waiting update, then restarts Tokai.
+#[tauri::command]
+pub(crate) async fn install_update(app: AppHandle) -> Result<(), String> {
+    crate::update::install(app).await
+}
+
+/// How this copy was installed, and whether it can update itself.
+#[tauri::command]
+pub(crate) fn update_install_kind() -> crate::update::InstallKind {
+    crate::update::install_kind()
+}
+
+/// Published releases with their notes, for What's new (GitHub, or the cached list offline).
+#[tauri::command]
+pub(crate) async fn get_release_notes() -> Result<Vec<crate::update::ReleaseNote>, String> {
+    tauri::async_runtime::spawn_blocking(crate::update::release_notes)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Opens a page of Tokai's site or repository (release notes) in the browser.
+#[tauri::command]
+pub(crate) fn open_release_page(app: AppHandle, url: String) -> Result<(), String> {
+    crate::update::open_page(&app, &url)
 }

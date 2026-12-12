@@ -37,6 +37,16 @@ export function PinIcon() {
   );
 }
 
+/** A window with a side column: opens the Analytics sidebar in a narrow window. */
+export function SidebarIcon() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <rect x="2.25" y="2.75" width="11.5" height="10.5" rx="2" />
+      <path d="M6.25 2.75v10.5" />
+    </svg>
+  );
+}
+
 /** Four tiles: the layout edit mode of Analytics. */
 export function LayoutIcon() {
   return (

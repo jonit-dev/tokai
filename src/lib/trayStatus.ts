@@ -26,16 +26,32 @@ export function trayMainLimit(provider: ProviderUsage): UsageLimit | null {
   return fullest(plain.filter(wholeTool)) ?? fullest(plain) ?? provider.limits[0] ?? null;
 }
 
+const HOUR = 3600;
+const DAY = 24 * HOUR;
+
+/**
+ * What kind of reset a limit has, from its window length (#74): "5-hour", "daily", "weekly",
+ * "monthly". Null when the window is unknown or none of those: the tag is left out, never guessed.
+ */
+export function cadence(windowSecs: number | null | undefined): string | null {
+  if (!windowSecs || windowSecs <= 0) return null;
+  if (windowSecs < DAY - HOUR) return `${Math.round(windowSecs / HOUR)}-hour`;
+  if (Math.abs(windowSecs - DAY) <= HOUR) return "daily";
+  if (Math.abs(windowSecs - 7 * DAY) <= DAY) return "weekly";
+  if (windowSecs >= 28 * DAY && windowSecs <= 31 * DAY) return "monthly";
+  return null;
+}
+
 /** One tool's figures, before they are fitted into a line. */
-type ToolLine = { name: string; pct: number; resets: string | null; hot: UsageLimit[] };
+type ToolLine = { name: string; pct: number; resets: string | null; cadence: string | null; hot: UsageLimit[] };
 
 const pct = (n: number) => `${Math.round(n)}%`;
 
-/** "Cursor 4% (Grok Bot weekly 94%) · resets in 18d 2h", with as much as `detail` allows. */
-type Detail = "full" | "no-reset" | "top-side" | "count" | "bare";
+/** "Cursor 4% (Grok Bot weekly 94%) · resets in 18d 2h (monthly)", with as much as `detail` allows. */
+type Detail = "full" | "no-cadence" | "no-reset" | "top-side" | "count" | "bare";
 
 /** How much each line says, from most to least: what does not fit is dropped in this order. */
-const DETAILS: readonly Detail[] = ["full", "no-reset", "top-side", "count", "bare"];
+const DETAILS: readonly Detail[] = ["full", "no-cadence", "no-reset", "top-side", "count", "bare"];
 
 function sideText(t: ToolLine, detail: Detail): string {
   if (!t.hot.length || detail === "bare") return "";
@@ -46,9 +62,11 @@ function sideText(t: ToolLine, detail: Detail): string {
   return ` (${parts.join(", ")})`;
 }
 
-/** "Cursor 4% (Grok Bot weekly 94%) · resets in 18d 2h", with as much as `detail` allows. */
+/** "Cursor 4% (Grok Bot weekly 94%) · resets in 18d 2h (monthly)", with as much as `detail` allows. */
 function lineText(t: ToolLine, detail: Detail): string {
-  const reset = detail === "full" && t.resets ? ` · resets in ${t.resets}` : "";
+  const withReset = (detail === "full" || detail === "no-cadence") && t.resets;
+  const kind = detail === "full" && t.cadence ? ` (${t.cadence})` : "";
+  const reset = withReset ? ` · resets in ${t.resets}${kind}` : "";
   return `${t.name} ${pct(t.pct)}${sideText(t, detail)}${reset}`;
 }
 
@@ -70,6 +88,7 @@ function toolLine(provider: ProviderUsage): ToolLine | null {
     name: SHORT_NAMES[provider.source] ?? provider.name,
     pct: main.usedPercent,
     resets: known ? main.resetsIn : null,
+    cadence: cadence(main.windowSecs),
     hot,
   };
 }
@@ -78,9 +97,9 @@ function toolLine(provider: ProviderUsage): ToolLine | null {
  * The tray's status, and whether to light the warning dot.
  *
  * - `tooltip`: "Tokai" and one line per connected tool,
- *   "Claude 33% · resets in 3d 4h", fitted into `TOOLTIP_MAX` by dropping, in
- *   order, the reset times, all but the fullest side limit, the side limits'
- *   names (a count stays), then the counts. Every tool keeps its main figure.
+ *   "Claude 33% · resets in 3d 4h (weekly)", fitted into `TOOLTIP_MAX` by dropping, in
+ *   order, the kinds of reset, the reset times, all but the fullest side limit, the side
+ *   limits' names (a count stays), then the counts. Every tool keeps its main figure.
  * - `menu` (Linux, where not every tray host shows the tooltip): the same figures on one
  *   line for the tray menu's first entry, "Claude 33%, Cursor 4% (Grok Bot weekly 94%)".
  *

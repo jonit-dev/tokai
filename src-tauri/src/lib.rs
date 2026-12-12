@@ -14,9 +14,11 @@ mod backdrop;
 mod checkup;
 mod commands;
 mod mcp;
+mod pace;
 mod providers;
 mod push;
 mod tray;
+mod update;
 mod window;
 
 use tauri::Manager;
@@ -32,16 +34,53 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 /// on some GPU drivers; all three match `npm run tauri:dev`.
 #[cfg(target_os = "linux")]
 fn linux_display_defaults() {
+    let session = std::env::var("GDK_BACKEND").ok();
+    let tokai = std::env::var("TOKAI_GDK_BACKEND").ok();
+    let xwayland = std::env::var_os("DISPLAY").is_some();
+    if let Some(backend) = gdk_backend(tokai.as_deref(), session.as_deref(), xwayland) {
+        if session.is_some() && tokai.is_none() {
+            log!("[tokai] GDK_BACKEND={} prefers Wayland; using {backend} (XWayland) so the panel can be placed and kept on top. Set TOKAI_GDK_BACKEND to choose.", session.as_deref().unwrap_or_default());
+        }
+        // Safe: runs first thing in run(), before GTK or any thread starts.
+        std::env::set_var("GDK_BACKEND", backend);
+    }
     for (key, value) in [
-        ("GDK_BACKEND", "x11,wayland"),
         ("WEBKIT_DISABLE_DMABUF_RENDERER", "1"),
         ("WEBKIT_DISABLE_COMPOSITING_MODE", "1"),
     ] {
         if std::env::var_os(key).is_none() {
-            // Safe: runs first thing in run(), before GTK or any thread starts.
             std::env::set_var(key, value);
         }
     }
+}
+
+/// The GDK backend Tokai runs on, or None to keep the session's. Tokai needs XWayland: native
+/// Wayland cannot place the panel or keep it on top. A session-wide `GDK_BACKEND` that puts
+/// Wayland first (the Hyprland wiki's `wayland,x11,*`, #67) is reordered to put x11 first while
+/// XWayland is there (`DISPLAY` set). `TOKAI_GDK_BACKEND` is Tokai's alone and always wins.
+#[cfg(any(target_os = "linux", test))]
+fn gdk_backend(tokai: Option<&str>, session: Option<&str>, xwayland: bool) -> Option<String> {
+    if let Some(own) = tokai.filter(|v| !v.trim().is_empty()) {
+        return Some(own.to_string());
+    }
+    let Some(session) = session.filter(|v| !v.trim().is_empty()) else {
+        return Some("x11,wayland".into());
+    };
+    let parts: Vec<&str> = session
+        .split(',')
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .collect();
+    if !xwayland || parts.first() == Some(&"x11") {
+        return None;
+    }
+    let rest = parts.iter().filter(|p| **p != "x11");
+    Some(
+        std::iter::once("x11")
+            .chain(rest.copied())
+            .collect::<Vec<_>>()
+            .join(","),
+    )
 }
 
 /// The Ctrl+Shift+U chord that toggles the panel.
@@ -140,8 +179,18 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // `tokai --mcp`: serve the MCP tool on stdio instead of opening the panel.
-    if std::env::args().nth(1).as_deref() == Some("--mcp") {
-        return mcp::serve();
+    // `tokai --json [days]`: print the same report once (for scripts and agents).
+    let args: Vec<String> = std::env::args().collect();
+    match args.get(1).map(String::as_str) {
+        Some("--mcp") => return mcp::serve(),
+        Some("--json") => {
+            if let Err(e) = mcp::print_report(args.get(2).map(String::as_str)) {
+                log!("{e}");
+                std::process::exit(2);
+            }
+            return;
+        }
+        _ => {}
     }
     #[cfg(target_os = "linux")]
     linux_display_defaults();
@@ -156,6 +205,8 @@ pub fn run() {
             Some(vec![tray::HIDDEN_ARG]),
         ))
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
@@ -182,6 +233,7 @@ pub fn run() {
             commands::fit_panel_height,
             commands::set_panel_pinned,
             commands::set_panel_shape,
+            commands::panel_visited,
             commands::get_usage_snapshot,
             commands::get_usage_history,
             commands::get_active_sessions,
@@ -198,12 +250,67 @@ pub fn run() {
             commands::get_alert_settings,
             commands::set_alert_settings,
             commands::send_test_notification,
-            commands::send_test_push
+            commands::send_test_push,
+            commands::check_for_update,
+            commands::install_update,
+            commands::update_install_kind,
+            commands::get_release_notes,
+            commands::open_release_page
         ])
         .setup(setup)
         .run(tauri::generate_context!());
     if let Err(err) = result {
         log!("[tokai] error while running tokai: {err}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod display_tests {
+    use super::gdk_backend;
+
+    #[test]
+    fn unset_means_xwayland_first() {
+        assert_eq!(
+            gdk_backend(None, None, true).as_deref(),
+            Some("x11,wayland")
+        );
+        assert_eq!(
+            gdk_backend(None, Some(""), false).as_deref(),
+            Some("x11,wayland")
+        );
+    }
+
+    #[test]
+    fn a_session_preferring_wayland_is_reordered_while_xwayland_runs() {
+        // Hyprland's recommended env (#67).
+        assert_eq!(
+            gdk_backend(None, Some("wayland,x11,*"), true).as_deref(),
+            Some("x11,wayland,*")
+        );
+        assert_eq!(
+            gdk_backend(None, Some("wayland"), true).as_deref(),
+            Some("x11,wayland")
+        );
+    }
+
+    #[test]
+    fn x11_first_or_no_xwayland_keeps_the_session_value() {
+        assert_eq!(gdk_backend(None, Some("x11"), true), None);
+        assert_eq!(gdk_backend(None, Some("x11,wayland"), true), None);
+        // No XWayland to run on: forcing x11 would leave GTK nothing to open.
+        assert_eq!(gdk_backend(None, Some("wayland,x11"), false), None);
+    }
+
+    #[test]
+    fn tokai_own_choice_always_wins() {
+        assert_eq!(
+            gdk_backend(Some("wayland"), Some("x11"), true).as_deref(),
+            Some("wayland")
+        );
+        assert_eq!(
+            gdk_backend(Some(" "), Some("wayland,x11"), true).as_deref(),
+            Some("x11,wayland")
+        );
     }
 }

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or how-to
+    url: https://github.com/rsaz/tokai/discussions/categories/q-a
+    about: Ask in Discussions; the guide may already answer it.
+  - name: The Tokai guide
+    url: https://rsaz.github.io/tokai/docs/
+    about: Every screen, every number and where it comes from, with a search box.

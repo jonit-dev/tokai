@@ -3,7 +3,15 @@
  * Run: `node --import tsx src/features/analytics/liveShared.check.ts`.
  */
 import type { Weekly } from "../../lib/burn.ts";
-import { type DrawnLine, limitColor, offChartText, overlaps, windowMates } from "./liveShared.ts";
+import {
+  bySchedule,
+  type DrawnLine,
+  limitColor,
+  offChartText,
+  overlaps,
+  scheduleTitle,
+  windowMates,
+} from "./liveShared.ts";
 
 function check(ok: boolean, what: string) {
   if (!ok) throw new Error(`liveShared check failed: ${what}`);
@@ -96,6 +104,27 @@ const line = (w: Weekly, endPct: number, curve: unknown[] | null = null): DrawnL
   }));
   const text = offChartText(off);
   check(text === "Cursor: Cursor models 3%, Other models 100%", `off-chart limits by tool, got ${text}`);
+}
+
+// #71: one chart per reset schedule. Cursor's two monthly pools share one; Grok Bot's week gets its own.
+{
+  const models = weekly("cursor", "Cursor models", 34);
+  const other = weekly("cursor", "Other models", 58);
+  const grok = { ...weekly("cursor", "Grok Bot weekly", 12, 7), start: now - 4 * DAY, end: now + 3 * DAY };
+  const parts = bySchedule([models, grok, other]);
+  check(parts.length === 2, `two schedules, got ${parts.length}`);
+  check(parts[0][0] === models && parts[0][1] === other && parts[1][0] === grok, "pools together, chart order kept");
+  check(scheduleTitle(parts[0]) === "Cursor models · Other models · monthly", `title ${scheduleTitle(parts[0])}`);
+  check(
+    scheduleTitle(parts[1]) === "Grok Bot weekly",
+    `a label that says weekly is not repeated: ${scheduleTitle(parts[1])}`,
+  );
+  // Reset times read a few minutes apart are still one schedule.
+  const late = { ...other, end: other.end + 600 };
+  check(bySchedule([models, late]).length === 1, "minutes apart: one schedule");
+  // One schedule only: one chart, as before.
+  check(bySchedule([models, other]).length === 1, "both pools: one chart");
+  check(scheduleTitle([{ ...models, end: models.start + 14 * DAY }]) === "Cursor models", "an unusual window: no kind");
 }
 
 console.log("liveShared checks passed");

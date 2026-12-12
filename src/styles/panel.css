@@ -2,7 +2,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  height: auto;
+  max-height: var(--tokai-panel-max, none);
   min-height: 0;
   margin: 4px;
   padding: 14px 14px 14px;
@@ -524,8 +524,8 @@
 }
 
 .panel__models {
-  flex: 0 0 auto;
-  height: auto;
+  flex: 0 1 auto;
+  min-height: 0;
   max-height: 420px;
   overflow-x: hidden;
   overflow-y: auto;
@@ -670,20 +670,6 @@
   color: var(--tokai-muted);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-}
-
-.progress {
-  height: 7px;
-  width: 100%;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  overflow: hidden;
-}
-
-.progress__fill {
-  height: 100%;
-  border-radius: inherit;
-  transition: width 180ms ease;
 }
 
 .panel__footer {

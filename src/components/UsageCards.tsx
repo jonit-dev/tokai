@@ -3,7 +3,7 @@ import type { ProviderUsage, SourceId, UsageLimit, UsageSnapshot } from "../lib/
 import { API_SEPARATE, bottomRows, staleLabel, unavailableNote } from "../lib/usageRows";
 import { usageTone } from "../lib/usageTone";
 import { ModelMark } from "./icons";
-import ProgressBar from "./ProgressBar";
+import ProgressBar, { LimitBar } from "./ProgressBar";
 import ToolWarning from "./ToolWarning";
 import UseFirstHint, { createUseFirst } from "./UseFirstHint";
 
@@ -228,7 +228,7 @@ export default function UsageCards(props: {
                         {(limit) => (
                           <div class="usage-line" title={limit.detail ?? undefined}>
                             <span class="usage-line__label">{limit.label}</span>
-                            <ProgressBar usedPercent={limit.usedPercent} tone="semantic" />
+                            <LimitBar limit={limit} />
                             <span class="usage-line__pct" style={{ color: percentColor(limit.usedPercent) }}>
                               {limit.usedPercent}%
                             </span>

@@ -138,6 +138,13 @@ pub(super) fn actions_menu(app: &AppHandle, tray: &str) -> tauri::Result<Menu<Wr
     let show = MenuItem::with_id(app, "show", "Show Tokai", true, None::<&str>)?;
     let refresh = MenuItem::with_id(app, "refresh", "Refresh now", true, None::<&str>)?;
     let analytics = MenuItem::with_id(app, "analytics", "Open Analytics…", true, None::<&str>)?;
+    let update = MenuItem::with_id(
+        app,
+        "update",
+        crate::update::menu_title(),
+        true,
+        None::<&str>,
+    )?;
     let login =
         CheckMenuItem::with_id(app, "login", "Start at login", true, login_on, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Tokai", true, None::<&str>)?;
@@ -148,12 +155,14 @@ pub(super) fn actions_menu(app: &AppHandle, tray: &str) -> tauri::Result<Menu<Wr
             &refresh,
             &analytics,
             &PredefinedMenuItem::separator(app)?,
+            &update,
             &login,
             &PredefinedMenuItem::separator(app)?,
             &quit,
         ],
     )?;
     prefs::keep_login_item(tray, login);
+    crate::update::keep_menu_item(update);
     Ok(menu)
 }
 
@@ -168,6 +177,7 @@ fn on_menu(app: &AppHandle, event: &tauri::menu::MenuEvent) {
         "analytics" => {
             let _ = app.emit("tray-open-analytics", ());
         }
+        "update" => crate::update::open_from_tray(app),
         "login" => {
             let on = app.autolaunch().is_enabled().unwrap_or(false);
             let _ = prefs::set_start_at_login(app, !on);

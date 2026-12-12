@@ -30,6 +30,7 @@ use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 use tauri_plugin_notification::NotificationExt;
 
+use crate::pace::pace;
 use crate::providers::history::sessions::ActiveSession;
 use crate::providers::history::HourBucket;
 use crate::providers::reset_feed::{self, Feed};
@@ -47,9 +48,6 @@ const MAX_TRIES: u32 = 3;
 /// A session burning above this multiple of the sustainable pace is a spike
 /// (Token Furnace's rule).
 const SPIKE_MULTIPLE: f64 = 2.0;
-/// A weekly window is 6 to 8 days long, as in `weeklyOf` (src/lib/burn.ts).
-const WEEK_MIN_SECS: i64 = 6 * 86_400;
-const WEEK_MAX_SECS: i64 = 8 * 86_400;
 /// A feed announcement older than this is history, not news (a feed seen
 /// after a long time offline must not replay its archive).
 const ANNOUNCE_MAX_AGE_SECS: i64 = 3 * 86_400;
@@ -352,32 +350,6 @@ pub(crate) fn evaluate(
 /// or ends leaves the set, so a later spike is announced again.
 pub(crate) type SpikeState = BTreeSet<String>;
 
-/// A provider's overall weekly limit, as `weeklyOf` in src/lib/burn.ts: a
-/// 6-to-8-day window labelled "Weekly…", else the most-used weekly group
-/// (Antigravity), unless the plan is monthly (Cursor).
-fn weekly_of(provider: &ProviderUsage) -> Option<&UsageLimit> {
-    let weekly = || {
-        provider.limits.iter().filter(|l| {
-            l.resets_at.is_some()
-                && l.window_secs
-                    .is_some_and(|w| (WEEK_MIN_SECS..=WEEK_MAX_SECS).contains(&w))
-        })
-    };
-    let monthly = provider
-        .limits
-        .iter()
-        .any(|l| l.window_secs.is_some_and(|w| w > WEEK_MAX_SECS));
-    weekly()
-        .find(|l| l.label.to_lowercase().starts_with("weekly"))
-        .or_else(|| {
-            if monthly {
-                None
-            } else {
-                weekly().max_by_key(|l| l.used_percent)
-            }
-        })
-}
-
 /// Burn-spike alerts. A session's last-hour tokens are turned into % of its
 /// tool's weekly limit per hour with the week's own ratio (used % / tokens
 /// measured since the window began), as the Live gauge does. Above
@@ -398,26 +370,12 @@ pub(crate) fn spikes(
         .iter()
         .filter(|p| p.status == ProviderStatus::Connected)
     {
-        let Some(limit) = weekly_of(provider) else {
+        let Some(pace) = pace(provider, buckets, now) else {
             continue;
         };
-        let (Some(end), Some(window)) = (limit.resets_at, limit.window_secs) else {
-            continue;
-        };
-        let used = f64::from(limit.used_percent);
-        let start = end - window;
-        let measured: u64 = buckets
-            .iter()
-            .filter(|b| b.source == provider.source && b.hour + 3_600 > start && b.hour < now)
-            .map(|b| b.input + b.output + b.cache_write)
-            .sum();
-        if used <= 0.0 || used >= 100.0 || measured == 0 || now >= end {
-            continue;
-        }
-        let hours_left = ((end - now) as f64 / 3_600.0).max(1.0 / 6.0);
-        let ideal = (100.0 - used) / hours_left;
+        let (limit, ideal) = (pace.limit, pace.ideal);
         for session in sessions.iter().filter(|s| s.source == provider.source) {
-            let rate = used * session.hour_tokens as f64 / measured as f64;
+            let rate = pace.rate(session.hour_tokens);
             if rate <= SPIKE_MULTIPLE * ideal {
                 continue;
             }
@@ -751,14 +709,14 @@ fn check_spikes(app: &AppHandle, snapshot: &UsageSnapshot, settings: &AlertSetti
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::providers::{
         AccountInfo, AccountMode, AccountPocket, Confidence, IndividualTier, PanelKpis, PlanMode,
         ProviderUsage, ResetGrant, UsageLimit,
     };
 
-    const NOW: i64 = 1_800_000_000;
+    pub(crate) const NOW: i64 = 1_800_000_000;
 
     fn limit(label: &str, used: u32, resets_at: i64) -> UsageLimit {
         UsageLimit {
@@ -1109,7 +1067,7 @@ mod tests {
     const HALF_WEEK: i64 = 302_400;
 
     /// Codex weekly at `used`%, half the week gone, 1M tokens measured this week.
-    fn spike_snap(used: u32) -> UsageSnapshot {
+    pub(crate) fn spike_snap(used: u32) -> UsageSnapshot {
         snap(
             vec![UsageLimit {
                 window_secs: Some(2 * HALF_WEEK),
@@ -1119,7 +1077,7 @@ mod tests {
         )
     }
 
-    fn week_tokens(source: &str, tokens: u64) -> Vec<HourBucket> {
+    pub(crate) fn week_tokens(source: &str, tokens: u64) -> Vec<HourBucket> {
         vec![HourBucket {
             source: source.into(),
             model: "m".into(),
@@ -1130,7 +1088,7 @@ mod tests {
         }]
     }
 
-    fn session(source: &str, id: &str, hour_tokens: u64) -> ActiveSession {
+    pub(crate) fn session(source: &str, id: &str, hour_tokens: u64) -> ActiveSession {
         ActiveSession {
             source: source.into(),
             id: id.into(),
@@ -1264,6 +1222,7 @@ mod tests {
 
     #[test]
     fn weekly_of_matches_the_live_gauge() {
+        use crate::pace::weekly_of;
         let week = |label: &str, used| UsageLimit {
             window_secs: Some(2 * HALF_WEEK),
             ..limit(label, used, NOW + HALF_WEEK)

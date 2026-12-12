@@ -1,6 +1,7 @@
 import { For, Show } from "solid-js";
 import { ModelMark } from "../../components/icons";
 import { projectLimit, runOutText } from "../../lib/burn";
+import { limitPace } from "../../lib/limitPace";
 import { TOOL_NAMES } from "../../lib/sessions";
 import type { HourBucket, ProviderUsage, ResetGrant, SourceId, UsageLimit } from "../../lib/types";
 import { staleLabel } from "../../lib/usageRows";
@@ -8,16 +9,6 @@ import { usageTone } from "../../lib/usageTone";
 
 type ProviderSource = Exclude<SourceId, "all">;
 const NAMES: Record<ProviderSource, string> = TOOL_NAMES;
-
-type Pace = { elapsed: number; ahead: boolean; spent: boolean };
-
-/** How much of the window has passed, and whether usage is running ahead of an even burn. */
-function pace(limit: UsageLimit, nowSecs = Date.now() / 1000): Pace | null {
-  if (!limit.resetsAt || !limit.windowSecs || limit.windowSecs <= 0) return null;
-  const elapsed = Math.min(1, Math.max(0, 1 - (limit.resetsAt - nowSecs) / limit.windowSecs));
-  const spent = limit.usedPercent >= 100;
-  return { elapsed, spent, ahead: !spent && limit.usedPercent / 100 > elapsed + 0.1 };
-}
 
 function until(unixSecs: number): string {
   const delta = unixSecs - Date.now() / 1000;
@@ -79,7 +70,7 @@ export function LimitsList(props: { providers: ProviderUsage[]; buckets?: HourBu
 }
 
 function LimitMeter(props: { limit: UsageLimit; runOut: string | null }) {
-  const p = () => pace(props.limit);
+  const p = () => limitPace(props.limit);
   const reset = () =>
     props.limit.resetsIn && !["n/a", "unknown"].includes(props.limit.resetsIn)
       ? props.limit.resetsIn === "monthly"

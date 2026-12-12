@@ -1,4 +1,5 @@
 import type { Weekly } from "../../lib/burn";
+import { cadence } from "../../lib/trayStatus";
 
 /** Helpers shared by the Live cards (burn gauge, quota chart). */
 
@@ -44,6 +45,29 @@ const SAME_TIME = HOUR;
 
 const close = (x: number | null, y: number | null, tol: number) =>
   x === null || y === null ? x === y : Math.abs(x - y) <= tol;
+
+/**
+ * A tool's limits split by reset schedule, for the quota chart (#71): limits whose windows start
+ * and end together share a chart (Cursor's two monthly pools), and a limit on another schedule
+ * gets its own (Grok Bot weekly), so a week is never squeezed into a month. Chart order is kept.
+ */
+export function bySchedule(weeklies: Weekly[]): Weekly[][] {
+  const parts: Weekly[][] = [];
+  for (const w of weeklies) {
+    const part = parts.find(([first]) => close(first.start, w.start, SAME_TIME) && close(first.end, w.end, SAME_TIME));
+    if (part) part.push(w);
+    else parts.push([w]);
+  }
+  return parts;
+}
+
+/** "Cursor models · Other models · monthly", "Grok Bot weekly": a schedule's chart, named once. */
+export function scheduleTitle(part: Weekly[]): string {
+  const labels = part.map((w) => w.limit.label);
+  const kind = cadence(part[0].end - part[0].start);
+  const named = kind !== null && labels.some((l) => l.toLowerCase().includes(kind));
+  return [...labels, ...(kind && !named ? [kind] : [])].join(" · ");
+}
 
 /** One window: the even-pace lines of the two limits are the same line. */
 function sameWindow(a: DrawnLine, b: DrawnLine): boolean {
