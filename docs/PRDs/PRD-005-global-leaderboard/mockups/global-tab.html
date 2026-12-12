@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup: Leaderboard → Global</title><link rel="stylesheet" href="mock.css"></head>
+<body><div class="win">
+  <div class="top"><div class="brand"><span class="logo"></span>tokai <span class="ver">v1.x</span></div>
+    <div class="tabs"><span class="on">Analytics</span><span>Checkup</span><span>Sources</span><span>Settings</span></div></div>
+  <aside class="side"><h4>Sources</h4><div class="on"><span class="dot" style="background:#9ba1b9"></span>All Sources</div>
+    <div><span class="dot" style="background:#f0834d"></span>Claude Code</div><div><span class="dot" style="background:#3cc39a"></span>Codex</div>
+    <h4 style="margin-top:18px">Views</h4><div>Usage</div><div>Live</div><div>Models</div><div>Limits</div><div class="on">Leaderboard</div></aside>
+  <main>
+    <h1>Leaderboard</h1>
+    <p class="sub">Your weekly group of 30 in your league · scores are recomputed by the server from each player's measured week</p>
+    <div class="seg"><span>Your weeks</span><span class="on">Global</span></div>
+
+    <div class="row" style="grid-template-columns: 1.15fr 1fr 1fr;">
+      <section class="card">
+        <h2>Your global league</h2>
+        <div style="display:flex;gap:14px;align-items:center;margin:10px 0 12px">
+          <img src="../../../../src/assets/leagues/gold.webp" width="70" height="70" alt="">
+          <div><div style="font-size:20px;font-weight:600">Gold League</div>
+          <div class="muted small">Group 14 · week 2026-W50 · you are <b style="color:var(--text)">#4 of 30</b></div>
+          <div style="margin-top:6px"><span class="pill good">▲ Promotion zone: top 5 go to Platinum</span></div></div>
+        </div>
+        <div class="muted small">Week closes Monday 00:00 your time · groups settle Tuesday 12:00 UTC</div>
+      </section>
+      <section class="card">
+        <h2>Last week</h2>
+        <p class="sub" style="margin:2px 0 8px">2026-W49 · published automatically</p>
+        <div style="display:flex;align-items:baseline;gap:10px"><span class="big">84</span><span class="muted">score · P 82 · C 87</span></div>
+        <div style="margin:8px 0"><span class="pill acc">✓ measured</span> <span class="pill good">▲ Silver → Gold</span></div>
+        <div class="muted small">Finished #3 of 28 in group 9. 6-week streak.</div>
+      </section>
+      <section class="card">
+        <h2>Share your week</h2>
+        <p class="sub" style="margin:2px 0 10px">An image made on this computer. Nothing is posted for you.</p>
+        <div style="border:1px solid var(--line);border-radius:10px;padding:10px;background:linear-gradient(135deg,#232842,#1a1d2d);display:flex;gap:10px;align-items:center">
+          <img src="../../../../src/assets/leagues/gold.webp" width="44" height="44" alt=""><div><div style="font-weight:600">84 · Gold League</div><div class="muted small">#3 of 28 · 6-week streak</div><div class="small" style="color:var(--accent)">rsaz.github.io/tokai</div></div></div>
+        <div style="display:flex;gap:8px;margin-top:12px"><span class="btn primary">Save image</span><span class="btn">Copy link to profile</span></div>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:14px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><div><h2>Group 14 · Gold</h2><p class="sub" style="margin:0 0 10px">Scores are projected until each player's week closes, then final; the group settles Tuesday 12:00 UTC</p></div>
+      <span class="muted small">28 of 30 have a score</span></div>
+      <table>
+        <thead><tr><th style="width:56px">Rank</th><th>Player</th><th class="num">Score</th><th class="num">Pace · Efficiency</th><th class="num">Streak</th><th>Tools</th></tr></thead>
+        <tbody>
+          <tr><td>🥇</td><td><span class="av" style="background:#c98d5b"></span>mara-dev</td><td class="num">97</td><td class="num">98 · 96</td><td class="num">11</td><td class="muted">Claude · Codex</td></tr>
+          <tr><td>🥈</td><td><span class="av" style="background:#6f8fd8"></span>kenji.t</td><td class="num">93</td><td class="num">95 · 90</td><td class="num">4</td><td class="muted">Claude</td></tr>
+          <tr><td>🥉</td><td><span class="av" style="background:#7cc48b"></span>Amber Otter #2817</td><td class="num">91</td><td class="num">89 · 94</td><td class="num">7</td><td class="muted">Codex · Cursor</td></tr>
+          <tr class="me"><td>#4</td><td><span class="av" style="background:#e9b65c"></span><b>you</b> · rsaz</td><td class="num"><b>88</b></td><td class="num">86 · 91</td><td class="num">6</td><td class="muted">Claude · Codex · agy</td></tr>
+          <tr><td>#5</td><td><span class="av" style="background:#b48cff"></span>lucas-ops</td><td class="num">86</td><td class="num">90 · 80</td><td class="num">2</td><td class="muted">Claude</td></tr>
+          <tr class="zone up"><td colspan="6" class="small" style="color:var(--good);padding:4px 8px">▲ promotion line: places 1–5 move up to Platinum</td></tr>
+          <tr><td>#6</td><td><span class="av" style="background:#5fb3c9"></span>Quiet Heron #0412</td><td class="num">85</td><td class="num">84 · 87</td><td class="num">3</td><td class="muted">Claude</td></tr>
+          <tr><td class="muted">⋯</td><td class="muted" colspan="5">places 7–24</td></tr>
+          <tr><td>#25</td><td><span class="av" style="background:#9a7b6b"></span>devnull42 <span class="pill">projected</span></td><td class="num">61</td><td class="num">55 · 70</td><td class="num">0</td><td class="muted">Codex</td></tr>
+          <tr class="zone down"><td colspan="6" class="small" style="color:var(--bad);padding:4px 8px">▼ demotion line: places 26–30 move down to Silver</td></tr>
+          <tr><td>#26</td><td><span class="av" style="background:#8c8fa6"></span>jt-builds</td><td class="num">58</td><td class="num">60 · 55</td><td class="num">0</td><td class="muted">Claude</td></tr>
+        </tbody>
+      </table>
+      <p class="muted small" style="margin:10px 0 0">Scores come from each player's own Tokai and can't be verified; the server recomputes them from the week's inputs and checks them. <span style="color:var(--accent)">Report a player</span> · <span style="color:var(--accent)">How the global board works</span></p>
+    </section>
+  </main>
+</div></body></html>

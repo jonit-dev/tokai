@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup: joining the global leaderboard</title><link rel="stylesheet" href="mock.css">
+<style>.steps{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.step h3{margin:0 0 2px;font-size:12px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.06em}
+.sw{display:inline-block;width:34px;height:20px;border-radius:10px;background:var(--line);position:relative;vertical-align:middle}.sw::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#cfd3e6}
+.sw.on{background:var(--accent)}.sw.on::after{left:17px;background:#12162a}.code{font-size:30px;letter-spacing:.18em;font-weight:700;text-align:center;padding:12px;border:1px dashed var(--line);border-radius:10px;margin:10px 0}
+.line{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:13px}</style></head>
+<body><div class="win" style="grid-template-columns:1fr">
+  <div class="top"><div class="brand"><span class="logo"></span>tokai <span class="ver">v1.x</span></div>
+    <div class="tabs"><span>Analytics</span><span>Checkup</span><span>Sources</span><span class="on">Settings</span></div></div>
+  <main>
+    <h1>Settings → Global leaderboard</h1>
+    <p class="sub">Four states of one Settings section. Off by default; nothing is sent until the user joins.</p>
+    <div class="steps">
+      <section class="card step"><h3>1 · Off (default)</h3>
+        <div class="line" style="border-top:0"><div><b>Global leaderboard</b><div class="muted small">Compare your weekly score with a group of 30 players in your league.</div></div><span class="sw"></span></div>
+        <p class="muted small" style="margin:4px 0 0">Tokai sends nothing while this is off. Your own Leaderboard works without it.</p>
+      </section>
+
+      <section class="card step"><h3>2 · What joining sends</h3>
+        <p class="small" style="margin:4px 0">Every few hours while your week runs (projected), and once when it closes (final), Tokai sends this and nothing else:</p>
+<pre>{
+  "week": "2026-W50", "final": true,
+  "windows": [
+    { "tool": "claude", "pct": 88, "lockedHours": 0,
+      "windowHours": 168, "share": 0.71, "measured": true },
+    { "tool": "codex",  "pct": 64, "lockedHours": 0,
+      "windowHours": 168, "share": 0.29, "measured": true }],
+  "leakShare": 0.09, "activeDays": 5, "app": "1.12.0"
+}</pre>
+        <p class="muted small" style="margin:0 0 10px">Shares are 0–1, never token counts. No prompts, projects, file names, models or tokens. Your GitHub name and picture show on the board, or a random name if you choose.</p>
+        <div style="display:flex;gap:8px"><span class="btn primary">Sign in with GitHub</span><span class="btn">Not now</span></div>
+      </section>
+
+      <section class="card step"><h3>3 · GitHub device sign-in</h3>
+        <p class="small" style="margin:4px 0">Your browser opened <b>github.com/login/device</b>. Enter this code there:</p>
+        <div class="code">WDJB-MJHT</div>
+        <p class="muted small" style="margin:0">Tokai asks GitHub only for your public profile (no scopes). It never sees your password, and it keeps a Tokai leaderboard key, not your GitHub token. Waiting for GitHub… <span style="color:var(--accent)">Cancel</span></p>
+      </section>
+
+      <section class="card step"><h3>4 · Joined</h3>
+        <div class="line" style="border-top:0"><div><b>Global leaderboard</b><div class="muted small">Signed in as <b style="color:var(--text)">rsaz</b> · Gold League · group 14</div></div><span class="sw on"></span></div>
+        <div class="line"><div>Show me as<div class="muted small">GitHub name and picture, or a random name like “Amber Otter #2817”</div></div><span class="btn">GitHub name ▾</span></div>
+        <div class="line"><div>Publish my weeks automatically<div class="muted small">Off: a Publish button on each closed week instead</div></div><span class="sw on"></span></div>
+        <div class="line"><div>Leave and delete my data<div class="muted small">Removes your scores from the server at once, then signs out</div></div><span class="btn" style="color:var(--bad)">Leave…</span></div>
+      </section>
+    </div>
+  </main>
+</div></body></html>
