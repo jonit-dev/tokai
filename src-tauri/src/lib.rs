@@ -18,6 +18,7 @@ mod pace;
 mod providers;
 mod push;
 mod tray;
+mod update;
 mod window;
 
 use tauri::Manager;
@@ -167,6 +168,8 @@ pub fn run() {
             Some(vec![tray::HIDDEN_ARG]),
         ))
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
@@ -209,7 +212,12 @@ pub fn run() {
             commands::get_alert_settings,
             commands::set_alert_settings,
             commands::send_test_notification,
-            commands::send_test_push
+            commands::send_test_push,
+            commands::check_for_update,
+            commands::install_update,
+            commands::update_install_kind,
+            commands::get_release_notes,
+            commands::open_release_page
         ])
         .setup(setup)
         .run(tauri::generate_context!());

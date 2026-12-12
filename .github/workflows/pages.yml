@@ -3,7 +3,9 @@ name: Pages
 # Publishes the download page and the install scripts to
 # https://rsaz.github.io/tokai/ whenever they change on main, and after each
 # release (release.yml starts it), so the page's live demo runs what people
-# download.
+# download. What's new (site/whats-new/) lists every release's notes, so it is
+# also rebuilt when a release's notes are edited: the hand-written "What's new
+# in X.Y.Z" goes on after publishing, and the app links here until it does.
 
 on:
   push:
@@ -13,7 +15,11 @@ on:
       - "docs/screenshots/**"
       - "scripts/build-site.mjs"
       - "src-tauri/icons/**"
+      - "src/lib/releaseNotes.ts"
+      - "scripts/release-page.mjs"
       - ".github/workflows/pages.yml"
+  release:
+    types: [published, edited]
   workflow_dispatch:
 
 permissions:
@@ -21,16 +27,34 @@ permissions:
   pages: write
   id-token: write
 
+# A release event only relays (below), in its own group, so it never cancels
+# a deploy in progress, such as the one release.yml starts after publishing.
 concurrency:
-  group: pages
+  group: pages-${{ github.event_name == 'release' && 'relay' || 'deploy' }}
   cancel-in-progress: true
 
 jobs:
+  # A release event runs on its tag, and the github-pages environment deploys
+  # only from main ("Tag v1.9.0 is not allowed to deploy", 2026-12-11). So a
+  # published or edited release starts this workflow again on main, where the
+  # build reads the release's notes from GitHub.
+  relay:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Rebuild the site on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pages.yml --repo "${GITHUB_REPOSITORY}" --ref main
+
   # Two jobs, as in GitHub's Pages template: deploy-pages looks the uploaded
   # artifact up through the API, which can lag the upload by a moment. In one
   # job the lookup came half a second after the upload and found nothing
   # ("No artifacts named github-pages"), three of five pushes on 2026-12-10.
   build:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,6 +76,8 @@ jobs:
           npm ci --no-audit --no-fund
           npx vite build --base ./ --outDir "$GITHUB_WORKSPACE/_demo" --emptyOutDir
       - run: node scripts/build-site.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
