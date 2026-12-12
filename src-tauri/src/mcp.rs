@@ -26,6 +26,8 @@ const SOURCES: [&str; 2] = ["claude", "codex"];
 pub(crate) const DEFAULT_DAYS: u32 = 7;
 /// The widest range the panel's Analytics shows.
 const MAX_DAYS: u32 = 30;
+/// Tools whose records carry billed spend (`HourBucket::cents`); the rest report none.
+const PRICED: [&str; 1] = ["cursor"];
 
 /// `tokai --json [days]`: print the usage report once.
 pub(crate) fn print_report(days: Option<&str>) -> Result<(), String> {
@@ -97,7 +99,7 @@ fn answer(message: &Value, call: impl FnOnce(&str, u32) -> Value) -> Option<Valu
         "tools/list" => result(json!({"tools": [{
             "name": REPORT,
             "title": "Usage report",
-            "description": "Token burn on this machine, read-only. For every set-up tool (Claude Code, Codex, Cursor, OpenCode, Antigravity): its limits (used %, reset time in unix seconds), banked resets and token totals; the weekly limit's pace (idealPctPerHour lasts exactly to the reset; lastHourPctPerHour and last24hPctPerHour are estimated from measured tokens; runsOutAt is set when the last 24 h pace would spend it before the reset; weekly is null with no weekly limit or no tokens measured on this machine this week); tokens per model; and sessions active in the last 30 minutes with their estimated pctPerHour of the weekly limit.",
+            "description": "Token burn on this machine, read-only. For every set-up tool (Claude Code, Codex, Cursor, OpenCode, Antigravity): its limits (used %, reset time in unix seconds), banked resets and token totals; the weekly limit's pace (idealPctPerHour lasts exactly to the reset; lastHourPctPerHour and last24hPctPerHour are estimated from measured tokens; runsOutAt is set when the last 24 h pace would spend it before the reset; weekly is null when the tool has no weekly limit, its weekly meter reads 0% or 100%, or no tokens were measured on this machine this week); tokens per model (cents is billed spend, null for tools that report none); and sessions active in the last 30 minutes with their estimated pctPerHour of the weekly limit.",
             "inputSchema": {"type": "object", "properties": {
                 "days": {"type": "integer", "minimum": 1, "maximum": MAX_DAYS, "default": DEFAULT_DAYS,
                     "description": "Days the token totals cover."},
@@ -130,7 +132,7 @@ fn answer(message: &Value, call: impl FnOnce(&str, u32) -> Value) -> Option<Valu
                             return Some(error(
                                 id,
                                 -32602,
-                                "days must be a whole number from 1 to 30.",
+                                &format!("days must be a whole number from 1 to {MAX_DAYS}."),
                             ))
                         }
                     }
@@ -251,7 +253,7 @@ fn build_report(
                 "limits": p.limits,
                 "bankedResets": p.resets,
                 "weekly": weekly,
-                "tokens": tokens.json(),
+                "tokens": tokens.json(&p.source),
             })
         })
         .collect();
@@ -263,7 +265,7 @@ fn build_report(
     let models: Vec<Value> = models
         .into_iter()
         .map(|((source, model), t)| {
-            let mut row = t.json();
+            let mut row = t.json(source);
             row["source"] = json!(source);
             row["model"] = json!(model);
             row
@@ -321,14 +323,15 @@ impl Tokens {
         self.input + self.output + self.cache_write
     }
 
-    fn json(&self) -> Value {
+    /// `cents` is null for a tool that reports no spend, so it never reads as free.
+    fn json(&self, source: &str) -> Value {
         json!({
             "input": self.input,
             "output": self.output,
             "cacheRead": self.cache_read,
             "cacheWrite": self.cache_write,
             "requests": self.requests,
-            "cents": round(self.cents),
+            "cents": PRICED.contains(&source).then(|| round(self.cents)),
         })
     }
 }
@@ -471,6 +474,11 @@ mod tests {
         );
         assert_eq!(r["tools"][0]["tokens"]["output"], 1_000_000);
         assert_eq!(r["tools"][0]["tokens"]["cacheRead"], 9_999_999);
+        assert_eq!(
+            r["tools"][0]["tokens"]["cents"],
+            Value::Null,
+            "Codex reports no spend"
+        );
         assert_eq!(r["models"][0]["model"], "m");
         assert_eq!(r["sessions"][0]["pctPerHour"], 5.0);
 

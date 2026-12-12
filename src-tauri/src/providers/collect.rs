@@ -105,6 +105,9 @@ fn log_result(source: &str, result: &Collected) {
             bundle.models.len(),
             bundle.confidence
         ),
+        Err(err @ ProviderError::Missing(_)) => {
+            log!("[tokai] provider {source} not set up: {err}")
+        }
         Err(err) => log!("[tokai] provider {source} failed: {err}"),
     }
 }
