@@ -20,6 +20,7 @@ mod codex;
 mod cursor;
 mod leaks;
 mod opencode;
+mod pi;
 mod proto;
 pub(crate) mod sqlite;
 mod stats;

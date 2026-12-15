@@ -37,6 +37,7 @@ src-tauri/src/providers/
     cursor.rs          #   Cursor dashboard usage events
     sessions.rs        #   get_active_sessions: one row per source in SOURCES; Claude/Codex bounded head/tail reads of recent transcripts, OpenCode/agy read-only SQLite queries limited to the last 30 minutes (their readers sit in opencode.rs and agy.rs)
     opencode.rs        #   OpenCode assistant messages (opencode.db, read-only)
+    pi.rs              #   OpenCode Go/Zen replies made through pi/leanpi (~/.pi/agent/sessions), each reply once by response id
     agy.rs             #   Antigravity conversations (SQLite + protobuf, resumed by row)
     sqlite.rs          #   read-only opens that create no -wal/-shm files
     tail.rs            #   bounded reads of big logs: window, tail, lines, last event time

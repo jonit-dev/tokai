@@ -50,19 +50,34 @@ struct Cache {
     write: Option<f64>,
 }
 
+/// OpenCode's own replies, plus OpenCode Go/Zen replies made through pi
+/// (`pi.rs`): both draw on the same plan meters.
 pub(super) fn read(since: i64, _now: i64) -> SourceRead {
-    let path = match crate::providers::opencode::db_path() {
-        Ok(path) if path.is_file() => path,
-        _ => return SourceRead::not_set_up("opencode", "No OpenCode history on this machine."),
-    };
-    match read_db(&path, since) {
-        Ok((buckets, replies)) => SourceRead::ok(
-            "opencode",
-            buckets,
-            format!("{replies} assistant replies read"),
-        ),
-        Err(err) => SourceRead::error("opencode", &format!("could not read opencode.db: {err}")),
+    let pi = super::pi::read_opencode(since);
+    let path = crate::providers::opencode::db_path()
+        .ok()
+        .filter(|path| path.is_file());
+    let (mut buckets, mut notes) = (Vec::new(), Vec::new());
+    if let Some(path) = &path {
+        match read_db(path, since) {
+            Ok((db, replies)) => {
+                buckets = db;
+                notes.push(format!("{replies} assistant replies read"));
+            }
+            Err(err) if pi.is_none() => {
+                return SourceRead::error("opencode", &format!("could not read opencode.db: {err}"))
+            }
+            Err(err) => notes.push(format!("could not read opencode.db: {err}")),
+        }
     }
+    if let Some((pi_buckets, files)) = pi {
+        buckets.extend(pi_buckets);
+        notes.push(format!("{files} pi sessions read"));
+    }
+    if notes.is_empty() {
+        return SourceRead::not_set_up("opencode", "No OpenCode history on this machine.");
+    }
+    SourceRead::ok("opencode", buckets, notes.join(", "))
 }
 
 fn read_db(path: &Path, since: i64) -> rusqlite::Result<(Vec<HourBucket>, u64)> {
