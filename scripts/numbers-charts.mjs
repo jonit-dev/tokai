@@ -98,7 +98,8 @@ export function starLine(points) {
   const values = points.map((p) => p.value);
   const [lo, hi] = [Math.min(...values), Math.max(...values)];
   const x = (i) => left + (i / (points.length - 1)) * (w - left - right);
-  const y = (v) => h - bottom - ((v - lo) / Math.max(1, hi - lo)) * (h - top - bottom);
+  // No change at all: a level line through the middle, not along the floor.
+  const y = (v) => (hi === lo ? (top + h - bottom) / 2 : h - bottom - ((v - lo) / (hi - lo)) * (h - top - bottom));
   const path = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
   const area = `${path} L${x(points.length - 1).toFixed(1)},${h - bottom} L${x(0).toFixed(1)},${h - bottom} Z`;
   const dots = points
