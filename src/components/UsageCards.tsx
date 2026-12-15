@@ -3,8 +3,8 @@ import type { ProviderUsage, SourceId, UsageLimit, UsageSnapshot } from "../lib/
 import { API_SEPARATE, bottomRows, staleLabel, unavailableNote } from "../lib/usageRows";
 import { usageTone } from "../lib/usageTone";
 import { ModelMark } from "./icons";
-import ReportLink from "./ReportLink";
 import ProgressBar, { LimitBar } from "./ProgressBar";
+import ReportLink from "./ReportLink";
 import ToolWarning from "./ToolWarning";
 import UseFirstHint, { createUseFirst } from "./UseFirstHint";
 
@@ -225,7 +225,7 @@ export default function UsageCards(props: {
                           {card().note}
                           <Show when={card().status === "error"}>
                             {" "}
-                            <ReportLink snapshot={props.snapshot} source={card().source} tool={card().name} status="Needs attention" note={card().note ?? undefined} />
+                            <ReportLink snapshot={props.snapshot} tool={card()} status="Needs attention" />
                           </Show>
                         </p>
                       </Show>

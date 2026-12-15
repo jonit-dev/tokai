@@ -3,8 +3,8 @@ import InfoTip from "../../components/InfoTip";
 import { ModelMark } from "../../components/icons";
 import ReportLink from "../../components/ReportLink";
 import { consoleKeyHint } from "../../lib/consoleKey";
-import { stateText } from "../../lib/reportIssue";
 import { SOURCE_ORDER } from "../../lib/history";
+import { stateText } from "../../lib/reportIssue";
 import type { ProviderUsage, SourceId, UsageHistory, UsageSnapshot } from "../../lib/types";
 import { sourceStatus } from "../../lib/usageRows";
 
@@ -205,10 +205,8 @@ export default function SourcesPane(props: {
           Set up and still not showing?{" "}
           <ReportLink
             snapshot={props.snapshot}
-            source={p.id}
-            tool={NAMES[p.id]}
+            tool={{ source: p.id, name: NAMES[p.id], note: provider()?.note }}
             status={STATUS[status()].label}
-            note={provider()?.note}
           />
         </p>
       </div>
