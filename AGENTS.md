@@ -18,18 +18,25 @@ src-tauri/src/providers/
   mod.rs               # UsageProvider trait + merge
   collect.rs           # all providers in parallel with a deadline; a read still running is skipped, never started twice
   claude/oauth.rs      # live GET /api/oauth/usage (preferred)
-  claude/local.rs      # ~/.claude.json cache (fallback)
+  claude/sign_in.rs    # which sign-in: Claude Code's (CLAUDE_CONFIG_DIR, ~/.claude, ~/.config/claude; macOS Keychain) while it works, else the Claude app's; source-specific expired/missing messages
+  claude/desktop.rs    # the Claude desktop app's oauth:tokenCacheV2 (config.json, safeStorage via os_crypt), the user:profile entry, never its refresh token
+  claude/local.rs      # .claude.json cache (fallback)
   claude/console_cost.rs # API row: Console spend from /v1/organizations/analytics/cost with Tokai's own Admin key (opt-in, Settings)
   codex/mod.rs         # live GET chatgpt.com/backend-api/wham/usage, session-log fallback
   codex/map.rs         # 5-hour / weekly windows, credits, ChatGPT plan -> account type
-  codex/home.rs        # Codex's folder: CODEX_HOME, else the active Omarchy account (accounts/codex.json, read-only), else ~/.codex
+  codex/home.rs        # Codex's folder: CODEX_HOME, else the active Omarchy account (accounts/codex.json, read-only), else ~/.codex, else (Windows, no sign-in there) Codex in a running WSL distro
+  codex/wsl.rs         #   wsl.exe --list --running (5 s limit, cached 5 minutes); never starts a distro
+  codex/entry.rs       #   collect_codex: folder, sign-in check recorded, then the read
   cursor/              # Cursor's sign-in (IDE or CLI) + GetCurrentPeriodUsage; Stripe view + credit grants for credits and plan status
     sign_in.rs         #   which sign-in: reads the IDE's state.vscdb, the Cursor CLI's and the Grok host's; a working IDE token first (with IDE and CLI both installed the panel stays on the IDE's account), then the CLI's and Grok's, freshest unexpired first, the next one tried if Cursor refuses one; the CLI's secret store only when no file gave a token; IDE plan and team only for the IDE's own account
     cli.rs             #   Cursor CLI auth.json (%APPDATA%\Cursor, ~/.config/cursor, ~/.cursor) or its secret store (Windows auth.dpapi via DPAPI, Linux Secret Service cursor-credentials/cursor-user, macOS Keychain cursor-access-token/cursor-user); Grok host $GROK_HOME|~/.grok/auth.json cursor::session; read-only
     team.rs            #   the team Cursor has active (aiSettings, picked as Cursor's getTeamId does), read-only: x-cursor-team-id on Connect calls, ?teamId= on usage-summary (without it the summary answers for the first team); usage events stay unscoped (every team)
-    safe_storage.rs    #   token encrypted at rest (cursor-safe-storage:v1), read-only: Windows v10 AES-256-GCM, key from Local State via DPAPI; Linux v11 AES-128-CBC, key from the Secret Service password (`secrets::find`, application `cursor`), v10 with Chromium's fixed password; macOS v10 AES-128-CBC, key from the Keychain password `Cursor Safe Storage` (1003 PBKDF2 rounds). The CBC scheme is `cbc_crypt.rs`, tested on every OS
+    safe_storage.rs    #   token encrypted at rest (cursor-safe-storage:v1), read-only: Windows v10 AES-256-GCM, key from Local State via DPAPI; Linux v11 AES-128-CBC, key from the Secret Service password (`secrets::find`, application `cursor`), v10 with Chromium's fixed password; macOS v10 AES-128-CBC, key from the Keychain password `Cursor Safe Storage` (1003 PBKDF2 rounds). A thin wrapper over `os_crypt/`
   opencode/            # OpenCode Go meters: auth.json key -> opencode.ai/zen/go/v1/usage
-  agy/                 # Antigravity: agy -p /usage (no model call), cached 5 minutes; runs in its own process group, ended whole on a timeout
+  os_crypt/            # Electron safeStorage, shared by Cursor and the Claude app (`App` names the folder, Keychain and keyring entries); `cbc.rs` is the Linux/macOS CBC scheme, tested on every OS
+  checks.rs            # per tool, the places its sign-in was looked for and what each held (`UsageSnapshot.checks`): Sources' "Where Tokai looked" and the Report link's issue body
+  unavailable.rs       # the bundle for a provider that failed
+  agy/                 # Antigravity: agy -p /usage (no model call), cached 5 minutes; runs in its own process group, ended whole on a timeout; agy found on PATH or where its installer puts it (%LOCALAPPDATA%\agy\bin on Windows)
   meter.rs             # shared bundle for plans that report only percent meters
   reset_feed.rs        # public agentresets.com feed (no sign-in), read only while its opt-in alerts are on
   history/             # measured token history for Analytics (get_usage_history)
@@ -62,7 +69,9 @@ Each adapter implements `UsageProvider` and returns a `ProviderBundle` that merg
 Human-facing Claude account / plan / API setup lives in [`docs/claude-accounts.md`](docs/claude-accounts.md). Keep that doc in sync when pockets or credentials change.
 Codex account types and sources live in [`docs/codex-accounts.md`](docs/codex-accounts.md). Where each sign-in lives on Linux, macOS, and Windows is in [`docs/platforms.md`](docs/platforms.md).
 
-**Read-only sign-ins.** Tokai never refreshes, rewrites, or deletes another tool's credentials (Claude Code, Codex, Cursor, OpenCode, Antigravity). Rotating a refresh token can sign that tool out; OpenAI's are single use. An expired token means: show the last figures with their age and ask the user to open the tool. `read_only_tests` in `providers/mod.rs` guards this.
+**Read-only sign-ins.** Tokai never refreshes, rewrites, or deletes another tool's credentials (Claude Code, Codex, Cursor, OpenCode, Antigravity). Rotating a refresh token can sign that tool out; OpenAI's are single use. An expired token means: show the last figures with their age and ask the user to open the tool. `read_only_tests` in `providers/mod.rs` guards this. A tool with both a desktop app and a CLI (Cursor, Claude) reads each one's sign-in; the established one (Cursor's IDE, Claude Code) wins while it works, the other is the fallback.
+
+**Report path.** Every read records where it looked (`checks.rs`). A tool that is not connected or failing shows those places in Analytics → Sources and a **Report this problem** link (`src/components/ReportLink.tsx`, `src/lib/reportIssue.ts`): a prefilled GitHub issue with home folders replaced, opened in the browser for the user to read and submit. Never send it on their behalf.
 
 **Paths.** Use `providers::paths` (home, config, cache per OS), never `$HOME` directly: Windows has no `HOME`. OS credential stores go through `providers::secrets` (read-only). Cursor's database is read with the bundled SQLite (`rusqlite`), not a `sqlite3` binary.
 

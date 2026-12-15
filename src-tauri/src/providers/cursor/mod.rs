@@ -8,8 +8,6 @@
 //! refreshes a token: it lasts weeks and Cursor (or its CLI) renews it
 //! whenever it runs.
 
-#[cfg(any(target_os = "linux", target_os = "macos", test))]
-mod cbc_crypt;
 mod cli;
 mod map;
 mod safe_storage;
@@ -22,7 +20,7 @@ use serde_json::Value;
 
 use crate::providers::jwt;
 use crate::providers::timefmt::{format_system_now, now_unix_ms};
-use crate::providers::{ProviderBundle, ProviderError};
+use crate::providers::{checks, CheckState, ProviderBundle, ProviderError};
 
 const PERIOD_URL: &str =
     "https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage";
@@ -76,9 +74,16 @@ pub(super) fn collect_cursor() -> Result<ProviderBundle, ProviderError> {
 fn first_answer(sign_ins: &[sign_in::SignIn]) -> Result<(&sign_in::SignIn, Value), ProviderError> {
     let mut refused = ProviderError::Auth(EXPIRED.into());
     for sign_in in sign_ins {
+        let place = sign_in.origin.label();
         match connect_post(PERIOD_URL, &sign_in.token, sign_in.team.id) {
-            Ok(period) => return Ok((sign_in, period)),
-            Err(ProviderError::Auth(_)) => refused = sign_in.origin.expired(),
+            Ok(period) => {
+                checks::mark("cursor", place, CheckState::Used);
+                return Ok((sign_in, period));
+            }
+            Err(ProviderError::Auth(_)) => {
+                checks::mark("cursor", place, CheckState::Expired);
+                refused = sign_in.origin.expired();
+            }
             Err(other) => return Err(other),
         }
     }

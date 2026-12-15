@@ -19,15 +19,23 @@ use serde_json::Value;
 use crate::providers::ProviderError;
 
 /// `CODEX_HOME` when Tokai was started with it, else the active Omarchy
-/// account's folder, else `~/.codex`.
-pub(super) fn codex_home() -> Result<PathBuf, ProviderError> {
+/// account's folder, else `~/.codex`. On Windows, when `~/.codex` holds
+/// no sign-in, a signed-in Codex inside a running WSL distro (`wsl.rs`).
+/// History reads the same folder.
+pub(crate) fn codex_home() -> Result<PathBuf, ProviderError> {
     if let Some(dir) = std::env::var_os("CODEX_HOME").filter(|v| !v.is_empty()) {
         return Ok(PathBuf::from(dir));
     }
     if let Some(dir) = active_home() {
         return Ok(dir);
     }
-    Ok(crate::providers::paths::home()?.join(".codex"))
+    let default = crate::providers::paths::home()?.join(".codex");
+    if cfg!(windows) && !default.join("auth.json").is_file() {
+        if let Some(dir) = super::wsl::signed_in_home() {
+            return Ok(dir);
+        }
+    }
+    Ok(default)
 }
 
 /// The active added account's folder, or `None` for `~/.codex` (no list,

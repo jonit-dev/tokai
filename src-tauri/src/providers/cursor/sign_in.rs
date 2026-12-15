@@ -11,9 +11,10 @@
 
 use super::cli::{self, CliFile};
 use super::{jwt_user_id, team};
+use crate::providers::checks::{self, check};
 use crate::providers::jwt;
 use crate::providers::timefmt::now_unix_ms;
-use crate::providers::ProviderError;
+use crate::providers::{CheckState, ProviderError, SignInCheck};
 
 /// Where a sign-in came from: it decides what renews it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +32,15 @@ impl Origin {
     /// For a token Cursor's servers refused.
     pub(super) fn expired(self) -> ProviderError {
         expired(&[self])
+    }
+
+    /// The place's name in Analytics → Sources and in a problem report.
+    pub(super) fn label(self) -> &'static str {
+        match self {
+            Self::Ide => "Cursor IDE",
+            Self::Cli => "Cursor CLI",
+            Self::GrokHost => "Cursor CLI (Grok host)",
+        }
     }
 }
 
@@ -86,9 +96,19 @@ pub(super) fn read() -> Result<Vec<SignIn>, ProviderError> {
         }
         CliFile::InStore => true,
     };
+    let mut found_checks = Vec::new();
     if in_store && !places.iter().any(|(_, found)| usable(found, now)) {
         places.push((Origin::Cli, cli::cursor_cli_store()));
+    } else if in_store {
+        found_checks.push(check(Origin::Cli.label(), CheckState::Skipped));
     }
+    found_checks.splice(
+        0..0,
+        places
+            .iter()
+            .map(|(origin, found)| check_of(*origin, found, now)),
+    );
+    checks::record("cursor", found_checks);
     let chosen = choose(places, now)?;
     Ok(chosen
         .into_iter()
@@ -112,6 +132,17 @@ pub(super) fn read() -> Result<Vec<SignIn>, ProviderError> {
             }
         })
         .collect())
+}
+
+fn check_of(origin: Origin, found: &Found, now: u64) -> SignInCheck {
+    let state = match found {
+        Found::Absent => CheckState::NotFound,
+        Found::SignedOut => CheckState::SignedOut,
+        Found::Token(token) if expired_at(token, now) => CheckState::Expired,
+        Found::Token(_) => CheckState::Ready,
+        Found::Unreadable(_) => CheckState::Unreadable,
+    };
+    check(origin.label(), state)
 }
 
 fn usable(found: &Found, now: u64) -> bool {

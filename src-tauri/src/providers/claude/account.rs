@@ -35,7 +35,8 @@ pub(super) fn load_account_signals() -> AccountSignals {
         return signals;
     };
 
-    if let Ok(raw) = fs::read_to_string(home.join(".claude.json")) {
+    let claude_json = super::sign_in::claude_json().unwrap_or_else(|_| home.join(".claude.json"));
+    if let Ok(raw) = fs::read_to_string(claude_json) {
         if let Ok(root) = serde_json::from_str::<Value>(&raw) {
             signals.organization_type = json_str(&root, "/oauthAccount/organizationType");
             signals.plan_display_name = json_str(&root, "/oauthAccount/planDisplayName");

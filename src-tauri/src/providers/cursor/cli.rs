@@ -166,7 +166,7 @@ fn dpapi_item(text: &str) -> Option<String> {
         return None;
     }
     let blob = STANDARD.decode(file.get("dpapi")?.as_str()?).ok()?;
-    String::from_utf8(super::safe_storage::dpapi_unprotect(&blob)?).ok()
+    String::from_utf8(crate::providers::os_crypt::dpapi_unprotect(&blob)?).ok()
 }
 
 /// Linux: the Secret Service item the CLI labels "Cursor CLI credentials".

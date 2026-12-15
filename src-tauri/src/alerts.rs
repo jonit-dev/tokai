@@ -757,6 +757,7 @@ pub(crate) mod tests {
             resets,
         };
         UsageSnapshot {
+            checks: Default::default(),
             pending: vec![],
             updated_at: String::new(),
             account: AccountInfo {

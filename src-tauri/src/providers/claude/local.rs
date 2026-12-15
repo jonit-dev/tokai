@@ -130,7 +130,7 @@ fn drop_expired(windows: &mut UsageWindows, now: i64) -> usize {
 }
 
 fn claude_json_path() -> Result<PathBuf, ProviderError> {
-    Ok(crate::providers::paths::home()?.join(".claude.json"))
+    super::sign_in::claude_json()
 }
 
 fn format_fetched_ms(ms: u64) -> String {
