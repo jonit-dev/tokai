@@ -89,7 +89,7 @@ export default function TraySection() {
           "tray-rings",
           "A ring per tool",
           () =>
-            `Each tool gets its own ${PLACE} icon: its weekly (or monthly) use as a ring colored by how fast it burns: green on an even pace, amber more than 10 points ahead, red at twice the even pace. A white mark shows where today's even share ends. A red ! means a limit that stops the tool is spent. Off: one Tokai icon.`,
+            `Each tool gets its own ${PLACE} icon: its weekly (or monthly) use as a ring colored by how fast it burns: green on an even pace, amber more than 10 points ahead, red at twice the even pace once half is used. The panel's bars show how full a limit is instead, so late in a week a ring on pace can stay green while its bar is red. A white mark shows where today's even share ends. A red ! means a limit that stops the tool is spent. Off: one Tokai icon.`,
           () => trayPrefs().rings,
           () => storeTrayPrefs({ ...trayPrefs(), rings: !trayPrefs().rings }),
           true,

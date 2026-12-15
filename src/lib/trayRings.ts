@@ -25,7 +25,9 @@ export type TrayRing = {
   /**
    * The ring's color: how fast the limit burns (`paceTone`). Green on an even pace, amber more
    * than 10 points ahead of it (the panel bar's pace rule, `limitPace`), red at twice the even
-   * pace or more. Red when the tool is blocked or the ring's limit is spent.
+   * pace or more with at least half used. Red when the tool is blocked or the ring's limit is
+   * spent. On purpose not the bar's color (how full it is): late in a window a ring on pace stays
+   * green above a red bar, and its card row says "on pace".
    */
   tone: Tone;
   /** The tool's row in the hover card, after its name: "above pace (Weekly 40%, pace now 36%, today's budget 43%)". */
@@ -121,31 +123,42 @@ function headOf(ring: UsageLimit, budget: number | null): string {
   return parts.join(" · ");
 }
 
-/** "Weekly 62% · resets in 4d 2h", with the dot the panel's bar has. */
-const limitRow = (l: UsageLimit) => ({
+/**
+ * "Weekly 62% · resets in 4d 2h", with the dot the panel's bar has (how full it is). `onPace`
+ * says why a green ring sits above a fuller bar: "Weekly 85% · on pace · resets in 2h".
+ */
+const limitRow = (l: UsageLimit, onPace = false) => ({
   tone: usageLevel(l.usedPercent),
-  text: `${l.label} ${pct(l.usedPercent)}${known(l) ? ` · resets in ${l.resetsIn}` : ""}`,
+  text: `${l.label} ${pct(l.usedPercent)}${onPace ? " · on pace" : ""}${known(l) ? ` · resets in ${l.resetsIn}` : ""}`,
 });
 
 /** One tool's card: "Tokai: Codex alert" (or "Tokai: Codex"), its status, then its limits, main one first. */
 function tipOf(name: string, alert: boolean, tone: Tone, summary: string, limits: UsageLimit[]): TrayTip {
   const title = alert ? `Tokai: ${name} alert` : `Tokai: ${name}`;
-  const rows = [{ tone, text: summary.charAt(0).toUpperCase() + summary.slice(1) }, ...limits.map(limitRow)];
+  // The ring's limit comes first; its dot is the bar's color, which can be amber or red under a green ring.
+  const onPace = (l: UsageLimit, i: number) => i === 0 && tone === "good" && usageLevel(l.usedPercent) !== "good";
+  const rows = [
+    { tone, text: summary.charAt(0).toUpperCase() + summary.slice(1) },
+    ...limits.map((l, i) => limitRow(l, onPace(l, i))),
+  ];
   const text = [`${tone === "good" ? "✅" : "⚠️"} ${title}`, ...rows.map((r) => `${DOT[r.tone]} ${r.text}`)].join("\n");
   return { title, alert, tone, rows, text };
 }
 
 /**
  * How fast a limit burns. Green within 10 points of an even pace (`limitPace`, the mark on the
- * panel's bars), amber further ahead, red at twice the even share or more. A limit with no known
- * window has no pace: its fill level decides, as on the panel's bar.
+ * panel's bars), amber further ahead, red at twice the even share or more once the limit is at
+ * least half used (its bar amber or red). Without that floor, early in a window a little use is
+ * already twice the tiny even share: 15% six hours into a week would be red. A limit with no
+ * known window has no pace: its fill level decides, as on the panel's bar.
  */
 export function paceTone(limit: UsageLimit, now: number): Tone {
   if (limit.usedPercent >= 100) return "bad";
   const pace = limitPace(limit, now);
   if (!pace) return usageLevel(limit.usedPercent);
   if (!pace.ahead) return "good";
-  return limit.usedPercent >= 200 * pace.elapsed ? "bad" : "warn";
+  const halfUsed = usageLevel(limit.usedPercent) !== "good";
+  return halfUsed && limit.usedPercent >= 200 * pace.elapsed ? "bad" : "warn";
 }
 
 /** A connected tool's ring, or null when it has no limit to draw. */

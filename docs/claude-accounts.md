@@ -207,13 +207,15 @@ Until then, the API row stays informational (included credit label, no fake perc
 - OAuth `/api/oauth/usage` `extra_usage`: plan Extra Credits, not Console API credits
 - A normal inference API key (`x-api-key` for Messages): can run models; Admin Analytics needs Admin scope
 
-## Color scale for rings and bars
+## Color scale for bars
 
 Shared helper: `src/lib/usageTone.ts`
 
 - Green under 50%
 - Yellow from 50% up to 80%
 - Red from 80%
+
+Tray rings follow pace instead (`paceTone` in `src/lib/trayRings.ts`): green on an even pace, yellow more than 10 points ahead, red at twice the even pace once half is used.
 
 ## Refresh
 

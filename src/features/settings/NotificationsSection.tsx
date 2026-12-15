@@ -178,7 +178,9 @@ export default function NotificationsSection() {
                   <label class="setting__label" for="alerts-threshold">
                     Alert at
                   </label>
-                  <span class="setting__hint">Used share of a limit.</span>
+                  <span class="setting__hint">
+                    Used share of a limit. Bars turn amber at 50% and red at 80%, so 80% alerts as a bar turns red.
+                  </span>
                 </div>
                 <select
                   id="alerts-threshold"
@@ -227,7 +229,7 @@ export default function NotificationsSection() {
                 "sessionSpike",
                 "alerts-spike",
                 "Burn spike",
-                "One session burns a weekly limit at more than twice the pace that lasts to the reset. Reads the token history on each refresh.",
+                "One session burns a weekly limit at more than twice the pace that lasts to the reset. Like the tray rings, it watches pace, not how full a limit is. Reads the token history on each refresh.",
               )}
               {row(
                 "feedAnnouncements",
