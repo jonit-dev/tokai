@@ -43,8 +43,19 @@ async function get(path, token, params) {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "User-Agent": "tokai-stats" },
     signal: AbortSignal.timeout(20_000),
   });
-  if (!response.ok) throw new Error(`${path}: GoatCounter answered HTTP ${response.status}`);
+  if (!response.ok) throw new Error(`${path}: GoatCounter answered HTTP ${response.status}${await reason(response)}`);
   return response.json();
+}
+
+/** GoatCounter's own explanation of an error ({ error } or { errors }), short; never the request. */
+async function reason(response) {
+  try {
+    const body = await response.json();
+    const text = body.error ?? JSON.stringify(body.errors ?? body);
+    return text ? ` (${String(text).slice(0, 200)})` : "";
+  } catch {
+    return "";
+  }
 }
 
 /** The last week's site figures, or null without the token or when the read fails. */
