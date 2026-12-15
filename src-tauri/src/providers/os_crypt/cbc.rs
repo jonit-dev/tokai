@@ -1,13 +1,14 @@
 //! Chromium's `os_crypt` on Linux and macOS, which Electron's safeStorage (and
 //! so Cursor) uses: AES-128-CBC with an IV of 16 spaces and PKCS#7, under a key
 //! that is PBKDF2-HMAC-SHA1 of a password with salt `saltysalt`. One round on
-//! Linux, 1003 on macOS. Decrypt only: Tokai never writes Cursor's sign-in.
+//! Linux, 1003 on macOS. Decrypt only: Tokai never writes these sign-ins.
 
 use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, KeyIvInit};
 use hmac::{Hmac, Mac};
 
-/// The token in `body` (after the `v10`/`v11` marker), or None for a wrong
-/// password or a damaged payload.
+/// The text in `body` (after the `v10`/`v11` marker): a token, or JSON
+/// such as the Claude app's token cache. None for a wrong password or a
+/// damaged payload.
 pub(super) fn decrypt(password: &[u8], rounds: u32, body: &[u8]) -> Option<String> {
     if body.is_empty() || !body.len().is_multiple_of(16) {
         return None;
@@ -16,10 +17,11 @@ pub(super) fn decrypt(password: &[u8], rounds: u32, body: &[u8]) -> Option<Strin
     let plain = cbc::Decryptor::<aes::Aes128>::new(&key(password, rounds).into(), &IV.into())
         .decrypt_padded_mut::<Pkcs7>(&mut buf)
         .ok()?;
-    let token = std::str::from_utf8(plain).ok()?.trim();
-    // A wrong key passes the padding check about once in 256 tries; a token
-    // is printable ASCII, which random bytes almost never are.
-    (!token.is_empty() && token.bytes().all(|b| b.is_ascii_graphic())).then(|| token.to_string())
+    let text = std::str::from_utf8(plain).ok()?.trim();
+    // A wrong key passes the padding check about once in 256 tries; what
+    // these apps store is text without control characters, which random
+    // bytes almost never are.
+    (!text.is_empty() && !text.chars().any(char::is_control)).then(|| text.to_string())
 }
 
 const IV: [u8; 16] = [b' '; 16];
@@ -107,7 +109,12 @@ mod tests {
             "cut short"
         );
         assert_eq!(decrypt(b"keyring secret", 1, &[]), None, "empty");
-        // Plain text that is not a token (spaces, control bytes) is refused.
-        assert_eq!(decrypt(b"k", 1, &seal(b"k", 1, "two words")), None);
+        // Text with control bytes (what a wrong key yields) is refused;
+        // spaces are fine: the Claude app stores JSON.
+        assert_eq!(decrypt(b"k", 1, &seal(b"k", 1, "a\u{1}b")), None);
+        assert_eq!(
+            decrypt(b"k", 1, &seal(b"k", 1, r#"{"a": "b c"}"#)).as_deref(),
+            Some(r#"{"a": "b c"}"#)
+        );
     }
 }

@@ -4,6 +4,7 @@
 //! reconstruction). Prefer live reported data; fall back without inventing numbers.
 
 mod agy;
+pub(crate) mod checks;
 pub(crate) mod claude;
 mod codex;
 mod collect;
@@ -12,13 +13,16 @@ pub(crate) mod history;
 mod jwt;
 mod meter;
 mod opencode;
+mod os_crypt;
 pub(crate) mod paths;
 pub(crate) mod reset_feed;
 mod secrets;
 mod snapshot;
 mod timefmt;
+mod unavailable;
 
 pub(crate) use snapshot::*;
+use unavailable::unavailable_bundle;
 
 use std::fmt;
 
@@ -147,6 +151,7 @@ fn merge_results(results: &[Option<Collected>; PROVIDER_COUNT]) -> UsageSnapshot
 
     let mut snapshot = merge_bundles(bundles, &notes, worst, updated_at);
     snapshot.pending = pending;
+    snapshot.checks = checks::all();
     if let Some(err) = claude_error {
         snapshot.account.plan_mode_note = format!("Claude usage is not available. {err}");
     }
@@ -159,57 +164,6 @@ fn worse_for(worst: Confidence, err: &ProviderError) -> Confidence {
     match err {
         ProviderError::Missing(_) => worst,
         _ => worse_confidence(worst, Confidence::Unavailable),
-    }
-}
-
-/// Keeps a failed or missing provider visible with its reason instead of
-/// dropping it. `Missing` means not set up; anything else is an error.
-fn unavailable_bundle(id: &str, name: &str, symbol: &str, err: &ProviderError) -> ProviderBundle {
-    let reason = err.to_string();
-    let status = match err {
-        ProviderError::Missing(_) => ProviderStatus::NotSetUp,
-        _ => ProviderStatus::Error,
-    };
-    ProviderBundle {
-        provider: ProviderUsage {
-            id: id.into(),
-            name: name.into(),
-            symbol: symbol.into(),
-            plan: "Unavailable".into(),
-            account_type: String::new(),
-            has_api: false,
-            source: id.into(),
-            limits: Vec::new(),
-            confidence: Confidence::Unavailable,
-            note: reason.clone(),
-            hero_label: None,
-            info: Vec::new(),
-            fetched_at: None,
-            status,
-            resets: Vec::new(),
-        },
-        models: Vec::new(),
-        account: AccountInfo {
-            mode: AccountMode::Unknown,
-            tier: IndividualTier::Unknown,
-            plan_label: String::new(),
-            plan_mode: PlanMode::Unknown,
-            plan_mode_note: String::new(),
-            pockets: Vec::new(),
-        },
-        session_used_percent: None,
-        session_resets_in: None,
-        weekly_used_percent: None,
-        weekly_resets_in: None,
-        extra_used_percent: None,
-        extra_detail: None,
-        api_used_percent: None,
-        api_detail: None,
-        resets_in: None,
-        reset_detail: None,
-        confidence: Confidence::Unavailable,
-        note: reason,
-        updated_at: None,
     }
 }
 
@@ -396,6 +350,7 @@ fn merge_bundles(
 
     UsageSnapshot {
         pending: Vec::new(),
+        checks: Default::default(),
         updated_at: updated_at.unwrap_or_else(chrono_now_iso),
         account,
         kpis: PanelKpis {
@@ -460,6 +415,10 @@ mod read_only_tests {
     fn no_adapter_writes_or_refreshes_credentials() {
         let sources = [
             include_str!("claude/oauth.rs"),
+            include_str!("claude/sign_in.rs"),
+            include_str!("claude/desktop.rs"),
+            include_str!("codex/wsl.rs"),
+            include_str!("codex/entry.rs"),
             include_str!("claude/local.rs"),
             include_str!("claude/account.rs"),
             include_str!("codex/mod.rs"),
@@ -467,7 +426,8 @@ mod read_only_tests {
             include_str!("cursor/safe_storage.rs"),
             include_str!("cursor/sign_in.rs"),
             include_str!("cursor/cli.rs"),
-            include_str!("cursor/cbc_crypt.rs"),
+            include_str!("os_crypt/mod.rs"),
+            include_str!("os_crypt/cbc.rs"),
             include_str!("opencode/mod.rs"),
             include_str!("agy/mod.rs"),
         ];

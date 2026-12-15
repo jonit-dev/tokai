@@ -4,6 +4,7 @@ import { API_SEPARATE, bottomRows, staleLabel, unavailableNote } from "../lib/us
 import { usageTone } from "../lib/usageTone";
 import { ModelMark } from "./icons";
 import ProgressBar, { LimitBar } from "./ProgressBar";
+import ReportLink from "./ReportLink";
 import ToolWarning from "./ToolWarning";
 import UseFirstHint, { createUseFirst } from "./UseFirstHint";
 
@@ -222,6 +223,10 @@ export default function UsageCards(props: {
                       <Show when={card().note}>
                         <p class={`usage-card__note${card().status === "error" ? " usage-card__note--error" : ""}`}>
                           {card().note}
+                          <Show when={card().status === "error"}>
+                            {" "}
+                            <ReportLink snapshot={props.snapshot} tool={card()} status="Needs attention" />
+                          </Show>
                         </p>
                       </Show>
                       <For each={card().limits}>

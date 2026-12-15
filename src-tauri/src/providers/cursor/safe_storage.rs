@@ -2,32 +2,20 @@
 //!
 //! Newer Cursor builds (`cursor.storage.authTokenEncryptionAtRest`) store the
 //! token as `cursor-safe-storage:v1:<base64>` instead of plain text. The
-//! payload is Electron safeStorage's (Chromium's `os_crypt`):
-//!
-//! - Windows: `v10`, a 12-byte nonce, then AES-256-GCM ciphertext and tag,
-//!   under a key kept in Cursor's `Local State` file and protected for the
-//!   signed-in Windows user (DPAPI).
-//! - Linux (Cursor 3.34+, #112): `v11` then AES-128-CBC (IV of 16 spaces,
-//!   PKCS#7), the key PBKDF2-HMAC-SHA1 of a password from the Secret Service
-//!   (`chrome_libsecret_os_crypt_password_v2`, `application` = `cursor`),
-//!   salt `saltysalt`, one round. `v10` is the same with the password
-//!   `peanuts`, when Cursor runs without a keyring.
-//! - macOS: `v10` then the same AES-128-CBC, the key PBKDF2-HMAC-SHA1 of the
-//!   Keychain password `Cursor Safe Storage` (account `Cursor`), 1003 rounds.
-//!   macOS asks the user once to let Tokai read it.
+//! payload is Electron safeStorage's, decrypted by `providers::os_crypt` with
+//! Cursor's key: `Local State` in its folder (Windows), the Secret Service
+//! `application` `cursor` (Linux), the Keychain item `Cursor Safe Storage`
+//! (macOS).
 //!
 //! Read-only, like every other sign-in read: the key is used in memory and
 //! nothing is written back.
 
 use std::path::Path;
 
-#[cfg(any(windows, test))]
-use aes_gcm::aead::{Aead, KeyInit};
-#[cfg(any(windows, test))]
-use aes_gcm::{Aes256Gcm, Nonce};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 
+use crate::providers::os_crypt;
 use crate::providers::ProviderError;
 
 const PREFIX: &str = "cursor-safe-storage:";
@@ -49,219 +37,26 @@ pub(super) fn token(stored: &str, cursor_dir: &Path) -> Result<String, ProviderE
                 "{UNREADABLE} Cursor uses a storage format Tokai does not know yet."
             ))
         })?;
-    decrypt_payload(&payload, cursor_dir)
-}
-
-#[cfg(windows)]
-fn decrypt_payload(payload: &[u8], cursor_dir: &Path) -> Result<String, ProviderError> {
-    let key = master_key(cursor_dir)?;
-    decrypt(&key, payload)
-        .ok_or_else(|| ProviderError::Auth(format!("{UNREADABLE} Open Cursor once and try again.")))
-}
-
-#[cfg(target_os = "linux")]
-fn decrypt_payload(payload: &[u8], _cursor_dir: &Path) -> Result<String, ProviderError> {
-    let fail = |why: &str| ProviderError::Auth(format!("{UNREADABLE} {why}"));
-    if let Some(body) = payload.strip_prefix(b"v10") {
-        return super::cbc_crypt::decrypt(linux::BASIC_PASSWORD, linux::ROUNDS, body)
-            .ok_or_else(|| fail("Open Cursor once and try again."));
-    }
-    let body = payload
-        .strip_prefix(b"v11")
-        .ok_or_else(|| fail("Cursor uses a storage format Tokai does not know yet."))?;
-    let mut locked = false;
-    for application in linux::APPLICATIONS {
-        let attributes = [("xdg:schema", linux::SCHEMA), ("application", application)];
-        match crate::providers::secrets::find(&attributes) {
-            Ok(passwords) => {
-                let open = |p: &Vec<u8>| super::cbc_crypt::decrypt(p, linux::ROUNDS, body);
-                if let Some(token) = passwords.iter().find_map(open) {
-                    return Ok(token);
-                }
-            }
-            Err(err) => {
-                log!("[tokai] cursor safe storage {application:?}: {err}");
-                locked |= err.contains("locked");
-            }
-        }
-    }
-    Err(fail(if locked {
-        "Your keyring is locked; unlock it (log in again) and Tokai reads Cursor on its next refresh."
-    } else {
-        "Its key is not in your keyring. Open Cursor once and try again."
-    }))
-}
-
-#[cfg(target_os = "macos")]
-fn decrypt_payload(payload: &[u8], _cursor_dir: &Path) -> Result<String, ProviderError> {
-    let fail = |why: &str| ProviderError::Auth(format!("{UNREADABLE} {why}"));
-    let body = payload
-        .strip_prefix(b"v10")
-        .ok_or_else(|| fail("Cursor uses a storage format Tokai does not know yet."))?;
-    let mut refused = false;
-    for account in mac::ACCOUNTS {
-        match crate::providers::secrets::read(mac::SERVICE, account) {
-            Ok(Some(password)) => {
-                let open = super::cbc_crypt::decrypt(password.as_bytes(), mac::ROUNDS, body);
-                if let Some(token) = open {
-                    return Ok(token);
-                }
-            }
-            Ok(None) => {}
-            Err(_) => refused = true,
-        }
-    }
-    Err(fail(if refused {
-        "macOS did not let Tokai read \"Cursor Safe Storage\" in your Keychain. Choose Always Allow when it asks, and Tokai reads Cursor on its next refresh."
-    } else {
-        "Its key is not in your Keychain. Open Cursor once and try again."
-    }))
-}
-
-/// Electron's Keychain entry for Cursor's safeStorage password.
-#[cfg(target_os = "macos")]
-mod mac {
-    pub(super) const SERVICE: &str = "Cursor Safe Storage";
-    /// Electron names the account after the app; older builds added " Key".
-    pub(super) const ACCOUNTS: [&str; 2] = ["Cursor", "Cursor Key"];
-    pub(super) const ROUNDS: u32 = 1003;
-}
-
-#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
-fn decrypt_payload(_payload: &[u8], _cursor_dir: &Path) -> Result<String, ProviderError> {
-    Err(ProviderError::Auth(format!(
-        "{UNREADABLE} Encrypted Cursor sign-ins are supported on Windows, Linux and macOS."
-    )))
-}
-
-/// Where Cursor's Linux safeStorage password is (the scheme is in `cbc_crypt`).
-#[cfg(target_os = "linux")]
-mod linux {
-    /// The Secret Service entry Electron keeps its password in.
-    pub(super) const SCHEMA: &str = "chrome_libsecret_os_crypt_password_v2";
-    /// Cursor names it `cursor`; some machines also hold a `Cursor` one.
-    pub(super) const APPLICATIONS: [&str; 2] = ["cursor", "Cursor"];
-    /// `v10`: the fixed password Chromium uses without a keyring.
-    pub(super) const BASIC_PASSWORD: &[u8] = b"peanuts";
-    pub(super) const ROUNDS: u32 = 1;
-}
-
-/// `v10` + nonce (12) + AES-256-GCM ciphertext and tag.
-#[cfg(any(windows, test))]
-fn decrypt(key: &[u8], payload: &[u8]) -> Option<String> {
-    let body = payload.strip_prefix(b"v10")?;
-    if key.len() != 32 || body.len() < 12 + 16 {
-        return None;
-    }
-    let (nonce, sealed) = body.split_at(12);
-    let plain = Aes256Gcm::new_from_slice(key)
-        .ok()?
-        .decrypt(Nonce::from_slice(nonce), sealed)
-        .ok()?;
-    let token = String::from_utf8(plain).ok()?;
-    let token = token.trim();
-    (!token.is_empty()).then(|| token.to_string())
-}
-
-/// The safeStorage key from `Local State` (`os_crypt.encrypted_key`: base64 of
-/// `DPAPI` + a blob only this Windows user can unprotect).
-#[cfg(windows)]
-fn master_key(cursor_dir: &Path) -> Result<Vec<u8>, ProviderError> {
-    let fail = |why: &str| ProviderError::Auth(format!("{UNREADABLE} ({why})"));
-    let text = std::fs::read_to_string(cursor_dir.join("Local State"))
-        .map_err(|_| fail("Cursor's Local State file is missing"))?;
-    let state: serde_json::Value =
-        serde_json::from_str(&text).map_err(|_| fail("Cursor's Local State file is damaged"))?;
-    let wrapped = state
-        .pointer("/os_crypt/encrypted_key")
-        .and_then(|v| v.as_str())
-        .and_then(|b64| STANDARD.decode(b64).ok())
-        .ok_or_else(|| fail("Cursor's Local State file has no key"))?;
-    let blob = wrapped
-        .strip_prefix(b"DPAPI")
-        .ok_or_else(|| fail("the key is not protected by Windows"))?;
-    dpapi_unprotect(blob).ok_or_else(|| fail("Windows refused to unprotect the key"))
-}
-
-/// DPAPI for the signed-in Windows user, never showing a prompt. Also opens
-/// the Cursor CLI's `auth.dpapi` (see `cli.rs`).
-#[cfg(windows)]
-pub(super) fn dpapi_unprotect(blob: &[u8]) -> Option<Vec<u8>> {
-    use windows_sys::Win32::Foundation::LocalFree;
-    use windows_sys::Win32::Security::Cryptography::{
-        CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
+    let app = os_crypt::App {
+        name: "Cursor",
+        dir: cursor_dir,
+        keychain_service: "Cursor Safe Storage",
+        keychain_accounts: &["Cursor", "Cursor Key"],
+        // Cursor names it `cursor`; some machines also hold a `Cursor` one.
+        linux_apps: &["cursor", "Cursor"],
     };
-
-    let input = CRYPT_INTEGER_BLOB {
-        cbData: u32::try_from(blob.len()).ok()?,
-        pbData: blob.as_ptr() as *mut u8,
-    };
-    let mut output = CRYPT_INTEGER_BLOB {
-        cbData: 0,
-        pbData: std::ptr::null_mut(),
-    };
-    // SAFETY: `input` points at `blob` for the length given and is only read;
-    // on success Windows allocates `output`, copied and freed below.
-    let ok = unsafe {
-        CryptUnprotectData(
-            &input,
-            std::ptr::null_mut(),
-            std::ptr::null(),
-            std::ptr::null(),
-            std::ptr::null(),
-            CRYPTPROTECT_UI_FORBIDDEN,
-            &mut output,
-        )
-    };
-    if ok == 0 || output.pbData.is_null() {
-        return None;
-    }
-    // SAFETY: Windows returned `cbData` readable bytes at `pbData`.
-    let key = unsafe { std::slice::from_raw_parts(output.pbData, output.cbData as usize) }.to_vec();
-    // SAFETY: `pbData` came from CryptUnprotectData, which asks for LocalFree.
-    unsafe { LocalFree(output.pbData.cast()) };
-    Some(key)
+    os_crypt::decrypt(&payload, &app)
+        .map_err(|why| ProviderError::Auth(format!("{UNREADABLE} {why}")))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn seal(key: &[u8; 32], token: &str) -> Vec<u8> {
-        let nonce = [7u8; 12];
-        let sealed = Aes256Gcm::new_from_slice(key)
-            .unwrap()
-            .encrypt(Nonce::from_slice(&nonce), token.as_bytes())
-            .unwrap();
-        [b"v10".as_slice(), &nonce, &sealed].concat()
-    }
-
     #[test]
     fn a_plain_token_passes_through_untouched() {
         let dir = std::path::Path::new("no-such-folder");
         assert_eq!(token("a.b.c", dir).unwrap(), "a.b.c");
-    }
-
-    #[test]
-    fn a_safe_storage_payload_decrypts_with_its_key() {
-        let key = [9u8; 32];
-        assert_eq!(
-            decrypt(&key, &seal(&key, "a.b.c")).as_deref(),
-            Some("a.b.c")
-        );
-    }
-
-    #[test]
-    fn a_wrong_key_or_a_damaged_payload_gives_nothing() {
-        let key = [9u8; 32];
-        let payload = seal(&key, "a.b.c");
-        assert_eq!(decrypt(&[1u8; 32], &payload), None, "wrong key");
-        let mut bent = payload.clone();
-        *bent.last_mut().unwrap() ^= 1;
-        assert_eq!(decrypt(&key, &bent), None, "damaged tag");
-        assert_eq!(decrypt(&key, &payload[3..]), None, "no v10 marker");
-        assert_eq!(decrypt(&key, b"v10short"), None, "too short");
-        assert_eq!(decrypt(&key[..16], &payload), None, "short key");
     }
 
     #[test]
@@ -278,14 +73,13 @@ mod tests {
     }
 
     /// The whole Linux path, from the stored value: the scheme itself is
-    /// checked against an independent implementation in `cbc_crypt`.
+    /// checked against an independent implementation in `os_crypt`.
     #[cfg(target_os = "linux")]
     #[test]
     fn linux_v10_decrypts_from_the_stored_value() {
-        let body = super::super::cbc_crypt::seal(b"peanuts", 1, "eyJ.token-abc_123");
         let stored = format!(
             "cursor-safe-storage:v1:{}",
-            STANDARD.encode([b"v10".as_slice(), &body].concat())
+            STANDARD.encode(os_crypt::seal_linux_v10("eyJ.token-abc_123"))
         );
         let dir = std::path::Path::new("no-such-folder");
         assert_eq!(token(&stored, dir).unwrap(), "eyJ.token-abc_123");
@@ -298,7 +92,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let stored = format!(
             "cursor-safe-storage:v1:{}",
-            STANDARD.encode(seal(&[9u8; 32], "a.b.c"))
+            STANDARD.encode(os_crypt::seal_gcm(&[9u8; 32], "a.b.c"))
         );
         let err = token(&stored, &dir).expect_err("no key, no token");
         let _ = std::fs::remove_dir_all(&dir);
