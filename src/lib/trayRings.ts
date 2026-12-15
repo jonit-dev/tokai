@@ -84,12 +84,15 @@ const known = (l: UsageLimit) => !!l.resetsIn && l.resetsIn !== "unknown" && l.r
  * The status after the tool's name: "Weekly limit reached, back in 2h 10m" when blocked,
  * "over today's budget (Weekly 62%, today's budget 43%)" past today's even share,
  * "above pace (Weekly 40%, pace now 36%, today's budget 43%)" past the even pace now,
- * else "on budget (…)".
+ * else "on budget (…)". The words follow the ring's color: a green ring (within 10 points of an
+ * even pace) past today's budget says "on pace (Weekly 48%, pace now 41%, today's budget 43%)",
+ * never "over today's budget".
  */
 function summaryOf(
   ring: UsageLimit,
   budget: number | null,
   pace: number | null,
+  tone: Tone,
   blocked: Blocked | null,
   now: number,
 ): string {
@@ -99,6 +102,11 @@ function summaryOf(
   }
   const share = `${ring.label} ${pct(ring.usedPercent)}`;
   if (budget === null) return share;
+  if (tone === "good") {
+    if (pace !== null && ring.usedPercent > budget)
+      return `on pace (${share}, pace now ${pace}%, today's budget ${budget}%)`;
+    return `on budget (${share}, today's budget ${budget}%)`;
+  }
   if (ring.usedPercent > budget) return `over today's budget (${share}, today's budget ${budget}%)`;
   if (pace !== null && ring.usedPercent > pace)
     return `above pace (${share}, pace now ${pace}%, today's budget ${budget}%)`;
@@ -149,7 +157,7 @@ export function trayRing(provider: ProviderUsage, now: number): TrayRing | null 
   const pace = evenShare(ring, now);
   const blocked = blockedNow(provider, now);
   const tone: Tone = blocked ? "bad" : paceTone(ring, now);
-  const summary = summaryOf(ring, budget, tone === "good" ? null : pace, blocked, now);
+  const summary = summaryOf(ring, budget, pace, tone, blocked, now);
   const rest = provider.limits.filter((l) => l !== ring && !isMoney(l)).sort((a, b) => b.usedPercent - a.usedPercent);
   const others = rest.map((l) => `${l.label} ${pct(l.usedPercent)}`);
   const alert = !!blocked;

@@ -69,6 +69,15 @@ assert(dayBudget(limit("5-hour", 10, 0.1, 5 * 3600), noon) === null, "a 5-hour w
   assert(r?.tone === "good" && !r.alert, `near pace: ${JSON.stringify(r)}`);
   assert(r?.summary === "on budget (Gemini weekly 40%, today's budget 43%)", `near pace summary: ${r?.summary}`);
   assert(r?.tip.text.startsWith("✅ Tokai: Antigravity\n🟢 On budget"), `near pace text: ${r?.tip.text}`);
+  // Past today's budget (43%) but within 10 points of the even pace (36%): still green, and the words
+  // say so. A green ring never says "over today's budget".
+  const past = trayRing(tool("codex", "Codex", [limit("Weekly limit", 45, 3)]), noon);
+  assert(past?.tone === "good", `45% on day 3 is green: ${JSON.stringify(past)}`);
+  assert(
+    past?.summary === "on pace (Weekly limit 45%, pace now 36%, today's budget 43%)",
+    `green past budget summary: ${past?.summary}`,
+  );
+  assert(past?.tip.text.startsWith("✅ Tokai: Codex\n🟢 On pace"), `green past budget text: ${past?.tip.text}`);
 }
 
 // Over today's budget: amber and said in words. The tool still works, so no badge.
