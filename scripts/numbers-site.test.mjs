@@ -6,11 +6,11 @@ import { installActions, siteTotals, siteWeeks, websiteSection } from "./numbers
 
 const day = (d, daily) => ({ day: d, daily, hourly: [] });
 
-test("the week read is the 7 whole UTC days before the run", () => {
-  assert.deepEqual(lastWeek(new Date("2026-12-21T06:17:00Z")), {
-    from: "2026-12-14T00:00:00Z",
-    to: "2026-12-21T00:00:00Z",
-  });
+test("the week read is the last whole Monday-to-Monday week, whatever day the run is", () => {
+  const week = { from: "2026-12-14T00:00:00Z", to: "2026-12-21T00:00:00Z" };
+  assert.deepEqual(lastWeek(new Date("2026-12-21T06:17:00Z")), week, "Monday's scheduled run");
+  assert.deepEqual(lastWeek(new Date("2026-12-23T15:00:00Z")), week, "a run by hand on Wednesday");
+  assert.deepEqual(lastWeek(new Date("2026-12-27T23:59:00Z")), week, "a run by hand on Sunday");
 });
 
 test("GoatCounter's answers: page visits per day added up, clicks apart from pages", () => {
@@ -47,15 +47,25 @@ const week = (from, to, visits, events = [], referrers = []) => ({
   referrers,
 });
 
-test("weeks add up, and a run by hand that overlaps a week is skipped", () => {
+test("weeks add up: empty weeks before counting began left out, a week read twice keeps the later reading", () => {
+  const empty = week("2026-12-08T00:00:00Z", "2026-12-15T00:00:00Z", 0);
+  const early = week("2026-12-14T00:00:00Z", "2026-12-21T00:00:00Z", 4);
   const a = week("2026-12-14T00:00:00Z", "2026-12-21T00:00:00Z", 10, [{ name: "download-mac", count: 1 }]);
-  const handRun = week("2026-12-16T00:00:00Z", "2026-12-23T00:00:00Z", 99);
+  const overlapping = week("2026-12-16T00:00:00Z", "2026-12-23T00:00:00Z", 99);
   const b = week("2026-12-21T00:00:00Z", "2026-12-28T00:00:00Z", 5, [{ name: "download-mac", count: 2 }]);
-  const weeks = siteWeeks([{ site: b }, { site: null }, { site: a }, { site: handRun }]);
+  const weeks = siteWeeks([
+    { site: empty },
+    { site: early },
+    { site: null },
+    { site: a },
+    { site: overlapping },
+    { site: b },
+  ]);
   assert.deepEqual(
     weeks.map((w) => w.visits),
     [10, 5],
   );
+  assert.deepEqual(siteWeeks([{ site: empty }]), [], "nothing counted yet: no section");
   const totals = siteTotals(weeks);
   assert.equal(totals.visits, 15);
   assert.equal(totals.events.get("download-mac"), 3);

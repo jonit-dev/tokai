@@ -8,9 +8,14 @@
 const API = "https://tokai.goatcounter.com/api/v0";
 const DAY_MS = 86_400_000;
 
-/** The 7 whole UTC days before `now`: [from, to), as ISO times on the hour. */
+/**
+ * The last whole week, Monday to Monday (UTC), before `now`: [from, to), as ISO
+ * times. Every run in the same week, by hand or on Monday's schedule, reads the
+ * same week, so the Numbers page can never count a day twice.
+ */
 export function lastWeek(now = new Date()) {
-  const to = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const to = today - ((now.getUTCDay() + 6) % 7) * DAY_MS;
   const iso = (ms) => new Date(ms).toISOString().replace(".000Z", "Z");
   return { from: iso(to - 7 * DAY_MS), to: iso(to) };
 }

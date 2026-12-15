@@ -18,17 +18,17 @@ const DEMOS = [
 ];
 
 /**
- * The snapshots' site weeks, oldest first. A week that starts before the one
- * already taken ends (a run by hand between two Mondays) is skipped, so no
- * day is counted twice.
+ * The snapshots' site weeks, oldest first. The same week read twice keeps the
+ * later reading; weeks before the first counted visit or click are left out;
+ * a week overlapping the one before it is skipped, so no day counts twice.
  */
 export function siteWeeks(snapshots) {
-  const weeks = snapshots
-    .map((s) => s.site)
-    .filter(Boolean)
-    .sort((a, b) => a.from.localeCompare(b.from));
+  const byStart = new Map();
+  for (const snap of snapshots) if (snap.site) byStart.set(snap.site.from, snap.site);
+  const weeks = [...byStart.values()].sort((a, b) => a.from.localeCompare(b.from));
+  const first = weeks.findIndex((w) => w.visits > 0 || w.events.length > 0);
   const kept = [];
-  for (const week of weeks) {
+  for (const week of first < 0 ? [] : weeks.slice(first)) {
     if (kept.length && week.from < kept.at(-1).to) continue;
     kept.push(week);
   }
