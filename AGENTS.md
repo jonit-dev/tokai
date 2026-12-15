@@ -23,9 +23,11 @@ src-tauri/src/providers/
   codex/mod.rs         # live GET chatgpt.com/backend-api/wham/usage, session-log fallback
   codex/map.rs         # 5-hour / weekly windows, credits, ChatGPT plan -> account type
   codex/home.rs        # Codex's folder: CODEX_HOME, else the active Omarchy account (accounts/codex.json, read-only), else ~/.codex
-  cursor/              # local state.vscdb session + GetCurrentPeriodUsage; Stripe view + credit grants for credits and plan status
+  cursor/              # Cursor's sign-in (IDE or CLI) + GetCurrentPeriodUsage; Stripe view + credit grants for credits and plan status
+    sign_in.rs         #   which sign-in: reads the IDE's state.vscdb, the Cursor CLI's and the Grok host's; a working IDE token first (with IDE and CLI both installed the panel stays on the IDE's account), then the CLI's and Grok's, freshest unexpired first, the next one tried if Cursor refuses one; the CLI's secret store only when no file gave a token; IDE plan and team only for the IDE's own account
+    cli.rs             #   Cursor CLI auth.json (%APPDATA%\Cursor, ~/.config/cursor, ~/.cursor) or its secret store (Windows auth.dpapi via DPAPI, Linux Secret Service cursor-credentials/cursor-user, macOS Keychain cursor-access-token/cursor-user); Grok host $GROK_HOME|~/.grok/auth.json cursor::session; read-only
     team.rs            #   the team Cursor has active (aiSettings, picked as Cursor's getTeamId does), read-only: x-cursor-team-id on Connect calls, ?teamId= on usage-summary (without it the summary answers for the first team); usage events stay unscoped (every team)
-    safe_storage.rs    #   token encrypted at rest (cursor-safe-storage:v1), read-only: Windows v10 AES-256-GCM, key from Local State via DPAPI; Linux v11 AES-128-CBC, key from the Secret Service password (`secrets::find`, application `cursor`), v10 with Chromium's fixed password; macOS not yet
+    safe_storage.rs    #   token encrypted at rest (cursor-safe-storage:v1), read-only: Windows v10 AES-256-GCM, key from Local State via DPAPI; Linux v11 AES-128-CBC, key from the Secret Service password (`secrets::find`, application `cursor`), v10 with Chromium's fixed password; macOS v10 AES-128-CBC, key from the Keychain password `Cursor Safe Storage` (1003 PBKDF2 rounds). The CBC scheme is `cbc_crypt.rs`, tested on every OS
   opencode/            # OpenCode Go meters: auth.json key -> opencode.ai/zen/go/v1/usage
   agy/                 # Antigravity: agy -p /usage (no model call), cached 5 minutes; runs in its own process group, ended whole on a timeout
   meter.rs             # shared bundle for plans that report only percent meters

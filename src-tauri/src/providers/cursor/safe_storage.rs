@@ -12,6 +12,9 @@
 //!   (`chrome_libsecret_os_crypt_password_v2`, `application` = `cursor`),
 //!   salt `saltysalt`, one round. `v10` is the same with the password
 //!   `peanuts`, when Cursor runs without a keyring.
+//! - macOS: `v10` then the same AES-128-CBC, the key PBKDF2-HMAC-SHA1 of the
+//!   Keychain password `Cursor Safe Storage` (account `Cursor`), 1003 rounds.
+//!   macOS asks the user once to let Tokai read it.
 //!
 //! Read-only, like every other sign-in read: the key is used in memory and
 //! nothing is written back.
@@ -60,7 +63,7 @@ fn decrypt_payload(payload: &[u8], cursor_dir: &Path) -> Result<String, Provider
 fn decrypt_payload(payload: &[u8], _cursor_dir: &Path) -> Result<String, ProviderError> {
     let fail = |why: &str| ProviderError::Auth(format!("{UNREADABLE} {why}"));
     if let Some(body) = payload.strip_prefix(b"v10") {
-        return linux::decrypt(linux::BASIC_PASSWORD, body)
+        return super::cbc_crypt::decrypt(linux::BASIC_PASSWORD, linux::ROUNDS, body)
             .ok_or_else(|| fail("Open Cursor once and try again."));
     }
     let body = payload
@@ -71,7 +74,8 @@ fn decrypt_payload(payload: &[u8], _cursor_dir: &Path) -> Result<String, Provide
         let attributes = [("xdg:schema", linux::SCHEMA), ("application", application)];
         match crate::providers::secrets::find(&attributes) {
             Ok(passwords) => {
-                if let Some(token) = passwords.iter().find_map(|p| linux::decrypt(p, body)) {
+                let open = |p: &Vec<u8>| super::cbc_crypt::decrypt(p, linux::ROUNDS, body);
+                if let Some(token) = passwords.iter().find_map(open) {
                     return Ok(token);
                 }
             }
@@ -88,61 +92,58 @@ fn decrypt_payload(payload: &[u8], _cursor_dir: &Path) -> Result<String, Provide
     }))
 }
 
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(target_os = "macos")]
+fn decrypt_payload(payload: &[u8], _cursor_dir: &Path) -> Result<String, ProviderError> {
+    let fail = |why: &str| ProviderError::Auth(format!("{UNREADABLE} {why}"));
+    let body = payload
+        .strip_prefix(b"v10")
+        .ok_or_else(|| fail("Cursor uses a storage format Tokai does not know yet."))?;
+    let mut refused = false;
+    for account in mac::ACCOUNTS {
+        match crate::providers::secrets::read(mac::SERVICE, account) {
+            Ok(Some(password)) => {
+                let open = super::cbc_crypt::decrypt(password.as_bytes(), mac::ROUNDS, body);
+                if let Some(token) = open {
+                    return Ok(token);
+                }
+            }
+            Ok(None) => {}
+            Err(_) => refused = true,
+        }
+    }
+    Err(fail(if refused {
+        "macOS did not let Tokai read \"Cursor Safe Storage\" in your Keychain. Choose Always Allow when it asks, and Tokai reads Cursor on its next refresh."
+    } else {
+        "Its key is not in your Keychain. Open Cursor once and try again."
+    }))
+}
+
+/// Electron's Keychain entry for Cursor's safeStorage password.
+#[cfg(target_os = "macos")]
+mod mac {
+    pub(super) const SERVICE: &str = "Cursor Safe Storage";
+    /// Electron names the account after the app; older builds added " Key".
+    pub(super) const ACCOUNTS: [&str; 2] = ["Cursor", "Cursor Key"];
+    pub(super) const ROUNDS: u32 = 1003;
+}
+
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 fn decrypt_payload(_payload: &[u8], _cursor_dir: &Path) -> Result<String, ProviderError> {
     Err(ProviderError::Auth(format!(
-        "{UNREADABLE} Encrypted Cursor sign-ins are supported on Windows and Linux for now."
+        "{UNREADABLE} Encrypted Cursor sign-ins are supported on Windows, Linux and macOS."
     )))
 }
 
-/// Chromium's Linux `os_crypt`: what Cursor's `v10` / `v11` payloads need.
+/// Where Cursor's Linux safeStorage password is (the scheme is in `cbc_crypt`).
 #[cfg(target_os = "linux")]
 mod linux {
-    use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, KeyIvInit};
-    use hmac::{Hmac, Mac};
-
     /// The Secret Service entry Electron keeps its password in.
     pub(super) const SCHEMA: &str = "chrome_libsecret_os_crypt_password_v2";
     /// Cursor names it `cursor`; some machines also hold a `Cursor` one.
     pub(super) const APPLICATIONS: [&str; 2] = ["cursor", "Cursor"];
     /// `v10`: the fixed password Chromium uses without a keyring.
     pub(super) const BASIC_PASSWORD: &[u8] = b"peanuts";
-
-    /// The token in `body` (after the marker), or None for a wrong password
-    /// or a damaged payload.
-    pub(super) fn decrypt(password: &[u8], body: &[u8]) -> Option<String> {
-        if body.is_empty() || !body.len().is_multiple_of(16) {
-            return None;
-        }
-        let mut buf = body.to_vec();
-        let plain = cbc::Decryptor::<aes::Aes128>::new(&key(password).into(), &[b' '; 16].into())
-            .decrypt_padded_mut::<Pkcs7>(&mut buf)
-            .ok()?;
-        let token = std::str::from_utf8(plain).ok()?.trim();
-        // A wrong key passes the padding check about once in 256 tries; a
-        // token is printable ASCII, which random bytes almost never are.
-        (!token.is_empty() && token.bytes().all(|b| b.is_ascii_graphic()))
-            .then(|| token.to_string())
-    }
-
-    /// PBKDF2-HMAC-SHA1 with salt `saltysalt` and one round, 16 bytes: the
-    /// first block is HMAC(password, salt || 1).
-    fn key(password: &[u8]) -> [u8; 16] {
-        let mut key = [0u8; 16];
-        // HMAC takes a key of any length, so this never fails.
-        if let Ok(mut mac) = Hmac::<sha1::Sha1>::new_from_slice(password) {
-            mac.update(b"saltysalt\x00\x00\x00\x01");
-            key.copy_from_slice(&mac.finalize().into_bytes()[..16]);
-        }
-        key
-    }
-
-    #[cfg(test)]
-    pub(super) fn seal(password: &[u8], token: &str) -> Vec<u8> {
-        use aes::cipher::BlockEncryptMut;
-        cbc::Encryptor::<aes::Aes128>::new(&key(password).into(), &[b' '; 16].into())
-            .encrypt_padded_vec_mut::<Pkcs7>(token.as_bytes())
-    }
+    pub(super) const ROUNDS: u32 = 1;
 }
 
 /// `v10` + nonce (12) + AES-256-GCM ciphertext and tag.
@@ -182,8 +183,10 @@ fn master_key(cursor_dir: &Path) -> Result<Vec<u8>, ProviderError> {
     dpapi_unprotect(blob).ok_or_else(|| fail("Windows refused to unprotect the key"))
 }
 
+/// DPAPI for the signed-in Windows user, never showing a prompt. Also opens
+/// the Cursor CLI's `auth.dpapi` (see `cli.rs`).
 #[cfg(windows)]
-fn dpapi_unprotect(blob: &[u8]) -> Option<Vec<u8>> {
+pub(super) fn dpapi_unprotect(blob: &[u8]) -> Option<Vec<u8>> {
     use windows_sys::Win32::Foundation::LocalFree;
     use windows_sys::Win32::Security::Cryptography::{
         CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
@@ -274,54 +277,18 @@ mod tests {
         }
     }
 
-    /// Linux payloads, checked against Python's hashlib and `cryptography`
-    /// (an independent implementation of Chromium's scheme), not only
-    /// against Tokai's own sealing.
+    /// The whole Linux path, from the stored value: the scheme itself is
+    /// checked against an independent implementation in `cbc_crypt`.
     #[cfg(target_os = "linux")]
     #[test]
-    fn linux_v10_decrypts_a_ciphertext_made_elsewhere() {
-        let body = hex("b20596ec81cb8f6e056eb1927d543e8ba3d08063710991dcf2d7fea93bd6968c");
-        assert_eq!(
-            linux::decrypt(linux::BASIC_PASSWORD, &body).as_deref(),
-            Some("eyJ.token-abc_123")
-        );
+    fn linux_v10_decrypts_from_the_stored_value() {
+        let body = super::super::cbc_crypt::seal(b"peanuts", 1, "eyJ.token-abc_123");
         let stored = format!(
             "cursor-safe-storage:v1:{}",
             STANDARD.encode([b"v10".as_slice(), &body].concat())
         );
         let dir = std::path::Path::new("no-such-folder");
         assert_eq!(token(&stored, dir).unwrap(), "eyJ.token-abc_123");
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn linux_v11_needs_the_right_password() {
-        let sealed = linux::seal(b"keyring secret", "eyJ.header.sig");
-        assert_eq!(
-            linux::decrypt(b"keyring secret", &sealed).as_deref(),
-            Some("eyJ.header.sig")
-        );
-        assert_eq!(
-            linux::decrypt(b"another one", &sealed),
-            None,
-            "wrong password"
-        );
-        assert_eq!(
-            linux::decrypt(b"keyring secret", &sealed[..15]),
-            None,
-            "cut short"
-        );
-        assert_eq!(linux::decrypt(b"keyring secret", &[]), None, "empty");
-        // Plain text that is not a token (spaces, control bytes) is refused.
-        assert_eq!(linux::decrypt(b"k", &linux::seal(b"k", "two words")), None);
-    }
-
-    #[cfg(target_os = "linux")]
-    fn hex(text: &str) -> Vec<u8> {
-        (0..text.len())
-            .step_by(2)
-            .map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap())
-            .collect()
     }
 
     #[test]
