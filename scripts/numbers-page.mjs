@@ -22,6 +22,7 @@ import {
   stat,
   viewColumns,
 } from "./numbers-charts.mjs";
+import { websiteSection } from "./numbers-site.mjs";
 
 const DAY_MS = 86_400_000;
 
@@ -180,6 +181,8 @@ export function numbersHtml(snapshots) {
       ),
     );
   }
+  const website = websiteSection(snapshots);
+  if (website) parts.push(website);
   return parts.join("\n");
 }
 
