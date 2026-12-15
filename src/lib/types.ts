@@ -212,9 +212,25 @@ export type HeatDay = {
   intensity: number;
 };
 
+/** What one place a tool keeps its sign-in held at the last read. */
+export type CheckState =
+  | "used"
+  | "ready"
+  | "expired"
+  | "signed_out"
+  | "unreadable"
+  | "skipped"
+  | "present"
+  | "not_found";
+
+/** One place Tokai looked for a tool's sign-in (Analytics → Sources, problem reports). */
+export type SignInCheck = { place: string; state: CheckState };
+
 export type UsageSnapshot = {
   /** Providers still being collected (a partial snapshot during a refresh). */
   pending?: string[];
+  /** Per tool, the places its sign-in was looked for at the last read. */
+  checks?: Partial<Record<Exclude<SourceId, "all">, SignInCheck[]>>;
   updatedAt: string;
   account: AccountInfo;
   kpis: PanelKpis;

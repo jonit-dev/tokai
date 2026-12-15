@@ -1,8 +1,10 @@
 import { createResource, createSignal, For, Show } from "solid-js";
 import InfoTip from "../../components/InfoTip";
 import { ModelMark } from "../../components/icons";
+import ReportLink from "../../components/ReportLink";
 import { consoleKeyHint } from "../../lib/consoleKey";
 import { SOURCE_ORDER } from "../../lib/history";
+import { stateText } from "../../lib/reportIssue";
 import type { ProviderUsage, SourceId, UsageHistory, UsageSnapshot } from "../../lib/types";
 import { sourceStatus } from "../../lib/usageRows";
 
@@ -27,19 +29,19 @@ const NAMES: Record<ProviderSource, string> = {
 /** What each tool is read from, per OS. Mirrors docs/platforms.md. */
 const SIGN_IN: Record<ProviderSource, Record<Os, string>> = {
   claude: {
-    linux: "~/.claude/.credentials.json",
-    windows: "%USERPROFILE%\\.claude\\.credentials.json",
-    mac: "Keychain item “Claude Code-credentials”",
+    linux: "~/.claude/.credentials.json (or $CLAUDE_CONFIG_DIR), else the Claude app's",
+    windows: "%USERPROFILE%\\.claude\\.credentials.json, else the Claude app's",
+    mac: "Keychain item “Claude Code-credentials”, else the Claude app's",
   },
   codex: {
     linux: "~/.codex/auth.json (or the system keyring)",
-    windows: "%USERPROFILE%\\.codex\\auth.json (or Credential Manager)",
+    windows: "%USERPROFILE%\\.codex\\auth.json (or Credential Manager), else Codex in a running WSL",
     mac: "~/.codex/auth.json (or the Keychain)",
   },
   cursor: {
-    linux: "~/.config/Cursor/User/globalStorage/state.vscdb",
-    windows: "%APPDATA%\\Cursor\\User\\globalStorage\\state.vscdb",
-    mac: "~/Library/Application Support/Cursor/User/globalStorage/state.vscdb",
+    linux: "Cursor's state.vscdb, else the Cursor CLI's (~/.config/cursor) or ~/.grok/auth.json",
+    windows: "Cursor's state.vscdb, else the Cursor CLI's (%APPDATA%\\Cursor) or ~/.grok/auth.json",
+    mac: "Cursor's state.vscdb, else the Cursor CLI's (Keychain) or ~/.grok/auth.json",
   },
   opencode: {
     linux: "~/.local/share/opencode/auth.json (the opencode-go key)",
@@ -91,18 +93,30 @@ const LIMITS_FROM: Record<ProviderSource, string> = {
 
 const CONNECT_STEPS: Record<ProviderSource, string[]> = {
   claude: [
-    "Install Claude Code.",
-    "Run claude in a terminal and sign in (/login).",
+    "Install Claude Code, or the Claude app.",
+    "Run claude in a terminal and sign in (/login), or open the Claude app and sign in.",
     "Tokai picks it up on the next refresh.",
   ],
-  codex: ["Install Codex.", "Run codex login and sign in with ChatGPT.", "Tokai picks it up on the next refresh."],
-  cursor: ["Install Cursor.", "Open Cursor and sign in to your account.", "Tokai picks it up on the next refresh."],
+  codex: [
+    "Install Codex (on Windows it may run inside WSL; keep WSL started).",
+    "Run codex login and sign in with ChatGPT.",
+    "Tokai picks it up on the next refresh.",
+  ],
+  cursor: [
+    "Install Cursor, or the Cursor CLI (agent).",
+    "Open Cursor and sign in, or run agent login.",
+    "Tokai picks it up on the next refresh.",
+  ],
   opencode: [
     "Install OpenCode.",
     "Run opencode auth login and choose OpenCode Go.",
     "Tokai picks it up on the next refresh.",
   ],
-  agy: ["Install Antigravity (agy).", "Run agy and sign in with Google.", "Tokai picks it up on the next refresh."],
+  agy: [
+    "Install the Antigravity CLI (agy). The Antigravity app alone is not enough: Tokai reads limits through agy.",
+    "Run agy and sign in with Google.",
+    "Tokai picks it up on the next refresh.",
+  ],
 };
 
 const TIPS = {
@@ -113,6 +127,7 @@ const TIPS = {
     "Analytics counts tokens from the tool's own records. Logs on this computer are read in place; nothing is uploaded.",
   signIn:
     "Where Tokai found the sign-in. Tokai only reads it: it never changes, refreshes or deletes it, so it can never sign the tool out.",
+  looked: "Each place this tool can keep its sign-in, and what Tokai found there at the last read.",
   quality:
     "High: read live just now. Medium: from a recent saved copy. Low: from an older snapshot. Unavailable: nothing could be read.",
 };
@@ -163,6 +178,39 @@ export default function SourcesPane(props: {
       return planLabel === type ? type : `${type} · ${planLabel}`;
     }
     return provider?.accountType ? `${provider.accountType} · ${provider.plan}` : "–";
+  };
+
+  // Where the sign-in was looked for, and a report link when that did not help.
+  const Looked = (p: { id: ProviderSource }) => {
+    const checks = () => props.snapshot.checks?.[p.id] ?? [];
+    const provider = () => props.snapshot.providers.find((x) => x.source === p.id);
+    const status = () => sourceStatus(props.snapshot, p.id);
+    return (
+      <div class="source-card__looked">
+        <Show when={checks().length > 0}>
+          <span class="source-card__looked-head">
+            Where Tokai looked <InfoTip text={TIPS.looked} label="About Where Tokai looked" />
+          </span>
+          <ul>
+            <For each={checks()}>
+              {(check) => (
+                <li class={`is-${check.state}`}>
+                  {check.place}: {stateText(check.state)}
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+        <p class="source-card__sub">
+          Set up and still not showing?{" "}
+          <ReportLink
+            snapshot={props.snapshot}
+            tool={{ source: p.id, name: NAMES[p.id], note: provider()?.note }}
+            status={STATUS[status()].label}
+          />
+        </p>
+      </div>
+    );
   };
 
   return (
@@ -220,11 +268,13 @@ export default function SourcesPane(props: {
                     <Show when={provider()?.note?.includes("installed but")}>
                       <p class="source-card__reason">{provider()!.note}</p>
                     </Show>
+                    <Looked id={id} />
                   </div>
                 }
               >
                 <Show when={status() === "error"}>
                   <p class="source-card__reason is-error">{provider()?.note}</p>
+                  <Looked id={id} />
                 </Show>
                 <dl class="source-card__facts">
                   <dt>
