@@ -102,6 +102,7 @@ class Demo {
   takeOver() {
     if (this.taken) return;
     this.taken = true;
+    window.tokaiCount?.(`demo-used-${this.figure.dataset.demo}`, true);
     this.figure.classList.add("is-yours");
     this.resume();
   }
@@ -109,11 +110,15 @@ class Demo {
   start() {
     if (REDUCED || this.taken) return;
     const tour = TOURS[this.figure.dataset.demo];
-    if (tour) tour(this, ++this.run).catch(() => {});
+    if (tour) {
+      window.tokaiCount?.(`demo-played-${this.figure.dataset.demo}`, true);
+      tour(this, ++this.run).catch(() => {});
+    }
   }
 
   /** Reload the demo and play its tour from the start (the hero's first launch again). */
   replay() {
+    window.tokaiCount?.(`demo-replayed-${this.figure.dataset.demo}`, true);
     this.taken = false;
     this.figure.classList.remove("is-yours", "is-live");
     this.run++;
