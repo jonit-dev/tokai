@@ -109,6 +109,19 @@ function platformTotals(releases) {
 const section = (id, title, intro, body) =>
   `<section class="block" aria-labelledby="${id}"><header class="block__head"><h2 id="${id}">${html(title)}</h2>${intro ? `<p>${intro}</p>` : ""}</header>${body}</section>`;
 
+/** Stars over time, once two weeks have a reading; "" before that. */
+function starsSection(snapshots) {
+  const stars = weeklyStars(snapshots);
+  if (stars.length < 2) return "";
+  const [from, to] = [stars[0], stars.at(-1)];
+  const change = to.value - from.value;
+  const intro =
+    change === 0
+      ? `One reading a week. No change since ${short(from.at)}.`
+      : `One reading a week: ${change > 0 ? "+" : ""}${NUM.format(change)} since ${short(from.at)}.`;
+  return section("stars", "Stars over time", intro, starLine(stars));
+}
+
 /** The page body for the snapshots, oldest first. */
 export function numbersHtml(snapshots) {
   const snap = snapshots.at(-1);
@@ -177,16 +190,8 @@ export function numbersHtml(snapshots) {
     ),
   );
 
-  const stars = weeklyStars(snapshots);
-  if (stars.length > 1) {
-    const [from, to] = [stars[0], stars.at(-1)];
-    const change = to.value - from.value;
-    const intro =
-      change === 0
-        ? `One reading a week. No change since ${short(from.at)}.`
-        : `One reading a week: ${change > 0 ? "+" : ""}${NUM.format(change)} since ${short(from.at)}.`;
-    parts.push(section("stars", "Stars over time", intro, starLine(stars)));
-  }
+  const stars = starsSection(snapshots);
+  if (stars) parts.push(stars);
 
   const views = viewDays(snapshots);
   if (views.length) {
