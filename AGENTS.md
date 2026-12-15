@@ -24,7 +24,7 @@ src-tauri/src/providers/
   claude/console_cost.rs # API row: Console spend from /v1/organizations/analytics/cost with Tokai's own Admin key (opt-in, Settings)
   codex/mod.rs         # live GET chatgpt.com/backend-api/wham/usage, session-log fallback
   codex/map.rs         # 5-hour / weekly windows, credits, ChatGPT plan -> account type
-  codex/home.rs        # Codex's folder: CODEX_HOME, else the active Omarchy account (accounts/codex.json, read-only), else ~/.codex, else (Windows, no sign-in there) Codex in a running WSL distro
+  codex/home.rs        # Codex's folder: CODEX_HOME, else the active Omarchy account (accounts/codex.json, read-only), else ~/.codex, else (Windows, no auth.json and no Credential Manager entry there) Codex in a running WSL distro
   codex/wsl.rs         #   wsl.exe --list --running (5 s limit, cached 5 minutes); never starts a distro
   codex/entry.rs       #   collect_codex: folder, sign-in check recorded, then the read
   cursor/              # Cursor's sign-in (IDE or CLI) + GetCurrentPeriodUsage; Stripe view + credit grants for credits and plan status
