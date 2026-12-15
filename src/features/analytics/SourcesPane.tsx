@@ -96,7 +96,11 @@ const CONNECT_STEPS: Record<ProviderSource, string[]> = {
     "Tokai picks it up on the next refresh.",
   ],
   codex: ["Install Codex.", "Run codex login and sign in with ChatGPT.", "Tokai picks it up on the next refresh."],
-  cursor: ["Install Cursor.", "Open Cursor and sign in to your account.", "Tokai picks it up on the next refresh."],
+  cursor: [
+    "Install Cursor, or the Cursor CLI (agent).",
+    "Open Cursor and sign in, or run agent login.",
+    "Tokai picks it up on the next refresh.",
+  ],
   opencode: [
     "Install OpenCode.",
     "Run opencode auth login and choose OpenCode Go.",
