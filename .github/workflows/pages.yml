@@ -17,7 +17,7 @@ on:
       - "src-tauri/icons/**"
       - "src/lib/releaseNotes.ts"
       - "scripts/release-page.mjs"
-      - "scripts/numbers-page.mjs"
+      - "scripts/numbers-*.mjs"
       - ".github/workflows/pages.yml"
   release:
     types: [published, edited]
