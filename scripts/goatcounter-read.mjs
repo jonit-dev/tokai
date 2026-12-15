@@ -8,9 +8,14 @@
 const API = "https://tokai.goatcounter.com/api/v0";
 const DAY_MS = 86_400_000;
 
-/** The 7 whole UTC days before `now`: [from, to), as ISO times on the hour. */
+/**
+ * The last whole week, Monday to Monday (UTC), before `now`: [from, to), as ISO
+ * times. Every run in the same week, by hand or on Monday's schedule, reads the
+ * same week, so the Numbers page can never count a day twice.
+ */
 export function lastWeek(now = new Date()) {
-  const to = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const to = today - ((now.getUTCDay() + 6) % 7) * DAY_MS;
   const iso = (ms) => new Date(ms).toISOString().replace(".000Z", "Z");
   return { from: iso(to - 7 * DAY_MS), to: iso(to) };
 }
@@ -43,8 +48,19 @@ async function get(path, token, params) {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "User-Agent": "tokai-stats" },
     signal: AbortSignal.timeout(20_000),
   });
-  if (!response.ok) throw new Error(`${path}: GoatCounter answered HTTP ${response.status}`);
+  if (!response.ok) throw new Error(`${path}: GoatCounter answered HTTP ${response.status}${await reason(response)}`);
   return response.json();
+}
+
+/** GoatCounter's own explanation of an error ({ error } or { errors }), short; never the request. */
+async function reason(response) {
+  try {
+    const body = await response.json();
+    const text = body.error ?? JSON.stringify(body.errors ?? body);
+    return text ? ` (${String(text).slice(0, 200)})` : "";
+  } catch {
+    return "";
+  }
 }
 
 /** The last week's site figures, or null without the token or when the read fails. */
