@@ -22,6 +22,7 @@ use crate::providers::claude::account::load_account_signals;
 use crate::providers::claude::map::{
     bundle_from_windows, ExtraCredits, LimitRow, UsageWindows, Window,
 };
+use crate::providers::claude::sign_in::{self, token_expired, CODE_EXPIRED};
 use crate::providers::timefmt::{format_resets_in_unix, now_unix_ms, parse_iso_to_unix};
 use crate::providers::{
     Confidence, InfoRow, ProviderBundle, ProviderError, ResetGrant, UsageProvider,
@@ -29,7 +30,6 @@ use crate::providers::{
 
 const USAGE_URL: &str = "https://api.anthropic.com/api/oauth/usage";
 const OAUTH_BETA: &str = "oauth-2025-04-20";
-const EXPIRED: &str = "Claude Code's sign-in has expired. Open Claude Code once to refresh it.";
 const USER_AGENT: &str = "claude-code/2.1.337";
 
 #[derive(Debug, Default)]
@@ -37,7 +37,7 @@ pub(crate) struct ClaudeOauthProvider;
 
 impl UsageProvider for ClaudeOauthProvider {
     fn collect(&self) -> Result<ProviderBundle, ProviderError> {
-        let root = load_credentials()?;
+        let (root, source) = sign_in::load()?;
         if root.get("claudeAiOauth").is_none() {
             return Err(ProviderError::Missing(
                 "claudeAiOauth missing (API key mode?)".into(),
@@ -58,7 +58,13 @@ impl UsageProvider for ClaudeOauthProvider {
 
         let account = cache_identity(&root);
 
-        let (raw, fetched_ms) = match live_or_cached(&access, &account, expired)? {
+        let live = live_or_cached(&access, &account, expired).map_err(|err| match err {
+            ProviderError::Auth(note) if note == CODE_EXPIRED => {
+                ProviderError::Auth(source.expired_note().into())
+            }
+            other => other,
+        })?;
+        let (raw, fetched_ms) = match live {
             Live::Fetched(raw, at) | Live::Cached(raw, at) => (raw, at),
         };
         let usage: OauthUsage = serde_json::from_value(raw)
@@ -307,7 +313,7 @@ fn live_or_cached(access: &str, account: &str, expired: bool) -> Result<Live, Pr
 
     // An expired token would only earn a 401; wait for Claude Code to renew it.
     if expired {
-        return remembered(&cache).ok_or_else(|| ProviderError::Auth(EXPIRED.into()));
+        return remembered(&cache).ok_or_else(|| ProviderError::Auth(CODE_EXPIRED.into()));
     }
 
     if now < cache.fetched_ms + MIN_LIVE_INTERVAL_MS {
@@ -339,7 +345,7 @@ fn live_or_cached(access: &str, account: &str, expired: bool) -> Result<Live, Pr
             live
         }
         Err(ureq::Error::Status(401 | 403, _)) => {
-            remembered(&cache).ok_or_else(|| ProviderError::Auth(EXPIRED.into()))
+            remembered(&cache).ok_or_else(|| ProviderError::Auth(CODE_EXPIRED.into()))
         }
         Err(ureq::Error::Status(429, response)) => {
             let wait_secs = response
@@ -409,63 +415,6 @@ fn ago(secs: u64) -> String {
         s if s < 86_400 => format!("{}h", s / 3_600),
         s => format!("{}d", s / 86_400),
     }
-}
-
-/// Claude Code's sign-in: a file on Linux and Windows, a Keychain item on macOS
-/// (where the first read asks the user to let Tokai use it).
-fn load_credentials() -> Result<Value, ProviderError> {
-    let path = crate::providers::paths::home()?
-        .join(".claude")
-        .join(".credentials.json");
-    if path.exists() {
-        return read_json(&path);
-    }
-    if let Some(raw) = keychain_credentials()? {
-        return serde_json::from_str(&raw)
-            .map_err(|e| ProviderError::Parse(format!("parse Claude Code Keychain item: {e}")));
-    }
-    Err(ProviderError::Missing(format!(
-        "missing {}",
-        path.display()
-    )))
-}
-
-/// Claude Code stores the same JSON as the credentials file under the
-/// `Claude Code-credentials` service, with the login name as the account.
-/// macOS only; compiled everywhere so Linux builds type-check it.
-fn keychain_credentials() -> Result<Option<String>, ProviderError> {
-    if !cfg!(target_os = "macos") {
-        return Ok(None);
-    }
-    let Some(user) = std::env::var("USER").ok().filter(|u| !u.is_empty()) else {
-        return Ok(None);
-    };
-    crate::providers::secrets::read("Claude Code-credentials", &user).map_err(|e| {
-        ProviderError::Auth(format!(
-            "Could not read Claude Code's sign-in from the Keychain ({e}). Allow Tokai to use it."
-        ))
-    })
-}
-
-fn token_expired(root: &Value) -> bool {
-    let expires_at = root
-        .pointer("/claudeAiOauth/expiresAt")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(u64::MAX);
-    // Claude Code writes milliseconds; accept seconds too.
-    let expires_ms = if expires_at < 100_000_000_000 {
-        expires_at.saturating_mul(1000)
-    } else {
-        expires_at
-    };
-    expires_ms <= now_unix_ms()
-}
-
-fn read_json(path: &PathBuf) -> Result<Value, ProviderError> {
-    let raw = fs::read_to_string(path)
-        .map_err(|e| ProviderError::Io(format!("read {}: {e}", path.display())))?;
-    serde_json::from_str(&raw)
-        .map_err(|e| ProviderError::Parse(format!("parse {}: {e}", path.display())))
 }
 
 #[derive(Debug, Deserialize)]
@@ -672,7 +621,7 @@ mod tests {
         if !crate::providers::live_tests_enabled() {
             return;
         }
-        if load_credentials().is_err() {
+        if !matches!(sign_in::code_credentials(), Ok(Some(_))) {
             return;
         }
         let bundle = match ClaudeOauthProvider.collect() {

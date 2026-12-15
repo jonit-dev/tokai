@@ -1,13 +1,16 @@
 //! Claude Code adapters.
 //!
-//! Prefer the live OAuth usage endpoint (same as `/usage`). Fall back to the
-//! local `~/.claude.json` cache when the network/auth path fails.
+//! Prefer the live OAuth usage endpoint (same as `/usage`), with Claude Code's
+//! sign-in or, without one that works, the Claude desktop app's (`sign_in.rs`).
+//! Fall back to the local `.claude.json` cache when the network/auth path fails.
 
 mod account;
 pub(crate) mod console_cost;
+mod desktop;
 mod local;
 mod map;
 mod oauth;
+mod sign_in;
 
 pub(super) use local::ClaudeLocalProvider;
 pub(super) use oauth::ClaudeOauthProvider;
@@ -42,17 +45,7 @@ fn collect_plan() -> Result<ProviderBundle, ProviderError> {
     }
     log!("[tokai] claude local cache failed ({local_err})");
     Err(match oauth_err {
-        ProviderError::Missing(_) => ProviderError::Missing(if claude_installed() {
-            "Claude Code is installed but not signed in. Run claude /login.".into()
-        } else {
-            "Install Claude Code, then run claude /login.".into()
-        }),
+        ProviderError::Missing(_) => ProviderError::Missing(sign_in::missing_note()),
         other => other,
     })
-}
-
-/// Claude Code leaves `~/.claude/` or `~/.claude.json` behind once it has run.
-fn claude_installed() -> bool {
-    crate::providers::paths::home()
-        .is_ok_and(|home| home.join(".claude").exists() || home.join(".claude.json").exists())
 }

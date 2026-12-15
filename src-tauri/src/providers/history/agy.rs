@@ -47,15 +47,18 @@ struct Cursor {
 }
 
 pub(super) fn read(since: i64, now: i64) -> SourceRead {
-    let root = match crate::providers::agy::base_dir() {
-        Ok(base) if base.join("conversations").is_dir() => base.join("conversations"),
-        _ => return SourceRead::not_set_up("agy", "No Antigravity conversations on this machine."),
-    };
+    let roots = crate::providers::agy::conversation_dirs();
+    if roots.is_empty() {
+        return SourceRead::not_set_up("agy", "No Antigravity conversations on this machine.");
+    }
     let mut index: Index = load_index(INDEX, VERSION);
     index.version = VERSION;
     let mut totals = std::mem::take(&mut index.totals).into_map();
 
-    let files = recent_conversations(&root, since);
+    let files: Vec<_> = roots
+        .iter()
+        .flat_map(|root| recent_conversations(root, since))
+        .collect();
     let mut failed = 0;
     for (n, (path, modified, stamp)) in files.iter().enumerate() {
         let key = path.to_string_lossy().to_string();
@@ -233,13 +236,13 @@ fn parse_call(data: &[u8], step_time: impl FnOnce(u64) -> Step) -> Call {
 /// Conversations with a step in the last 30 minutes, newest first, and whether
 /// the deadline stopped the read.
 pub(super) fn active_sessions(now: i64, deadline: Instant) -> (Vec<ActiveSession>, bool) {
-    let root = match crate::providers::agy::base_dir() {
-        Ok(base) => base.join("conversations"),
-        Err(_) => return (Vec::new(), false),
-    };
+    let roots = crate::providers::agy::conversation_dirs();
     let mut sessions = Vec::new();
     // File times only narrow the candidates; the last step inside decides.
-    for (path, _, _) in recent_conversations(&root, now - ACTIVE_SECS) {
+    let recent = roots
+        .iter()
+        .flat_map(|root| recent_conversations(root, now - ACTIVE_SECS));
+    for (path, _, _) in recent {
         if Instant::now() > deadline {
             return (sessions, true);
         }

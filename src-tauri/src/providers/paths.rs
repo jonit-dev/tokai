@@ -27,6 +27,13 @@ pub(crate) fn state() -> Option<PathBuf> {
     dirs::state_dir()
 }
 
+/// Per-user local app-data folder: `%LOCALAPPDATA%` on Windows (where
+/// installers such as agy's put per-user programs), `~/.local/share` on
+/// Linux, `~/Library/Application Support` on macOS.
+pub(crate) fn local_data() -> Option<PathBuf> {
+    dirs::data_local_dir()
+}
+
 /// Tokai's own cache folder.
 pub(crate) fn tokai_cache() -> Option<PathBuf> {
     dirs::cache_dir().map(|dir| dir.join("tokai"))

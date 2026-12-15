@@ -207,12 +207,42 @@ pub(crate) struct HeatDay {
     pub intensity: f64,
 }
 
+/// One place a tool's sign-in was looked for, and what it held. Places are
+/// named for people ("Cursor IDE", "Claude app"), never by path.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SignInCheck {
+    pub place: String,
+    pub state: CheckState,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum CheckState {
+    /// The sign-in this read used.
+    Used,
+    /// A working sign-in kept as the fallback.
+    Ready,
+    Expired,
+    SignedOut,
+    /// There, but it could not be read (a locked keyring, a refused prompt).
+    Unreadable,
+    /// Not looked at: an earlier place already gave a working sign-in.
+    Skipped,
+    /// The app is installed, but Tokai reads its figures elsewhere.
+    Present,
+    NotFound,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct UsageSnapshot {
     /// Providers still being collected (a partial snapshot); empty once complete.
     #[serde(default)]
     pub pending: Vec<String>,
+    /// Per tool, where its sign-in was looked for on this read.
+    #[serde(default)]
+    pub checks: std::collections::BTreeMap<String, Vec<SignInCheck>>,
     pub updated_at: String,
     pub account: AccountInfo,
     pub kpis: PanelKpis,

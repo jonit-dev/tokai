@@ -54,11 +54,10 @@ pub(super) struct FileState {
     pub(super) last: Option<Running>,
 }
 
+/// The folder the Codex collector reads: `CODEX_HOME`, Omarchy's active
+/// account, `~/.codex`, or Codex inside WSL.
 fn codex_home() -> Option<PathBuf> {
-    match std::env::var_os("CODEX_HOME").filter(|v| !v.is_empty()) {
-        Some(dir) => Some(PathBuf::from(dir)),
-        None => Some(crate::providers::paths::home().ok()?.join(".codex")),
-    }
+    crate::providers::codex::codex_home().ok()
 }
 
 pub(super) fn sessions_dir() -> Option<PathBuf> {
