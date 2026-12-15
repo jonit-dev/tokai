@@ -1,4 +1,5 @@
 import { spanText, weeklyOf } from "./burn.ts";
+import { limitPace } from "./limitPace.ts";
 import { trayMainLimit } from "./trayStatus.ts";
 import type { ProviderUsage, UsageLimit, UsageSnapshot } from "./types.ts";
 import { type UsageLevel, usageLevel } from "./usageTone.ts";
@@ -22,9 +23,9 @@ export type TrayRing = {
    */
   alert: boolean;
   /**
-   * The ring's color. Its limit's level, as the panel's bar shows it: green under 50%, amber
-   * from 50%, red from 80%. Amber too, below 50%, when use is ahead of an even pace. Red when
-   * the tool is blocked.
+   * The ring's color: how fast the limit burns (`paceTone`). Green on an even pace, amber more
+   * than 10 points ahead of it (the panel bar's pace rule, `limitPace`), red at twice the even
+   * pace or more. Red when the tool is blocked or the ring's limit is spent.
    */
   tone: Tone;
   /** The tool's row in the hover card, after its name: "above pace (Weekly 40%, pace now 36%, today's budget 43%)". */
@@ -126,6 +127,19 @@ function tipOf(name: string, alert: boolean, tone: Tone, summary: string, limits
   return { title, alert, tone, rows, text };
 }
 
+/**
+ * How fast a limit burns. Green within 10 points of an even pace (`limitPace`, the mark on the
+ * panel's bars), amber further ahead, red at twice the even share or more. A limit with no known
+ * window has no pace: its fill level decides, as on the panel's bar.
+ */
+export function paceTone(limit: UsageLimit, now: number): Tone {
+  if (limit.usedPercent >= 100) return "bad";
+  const pace = limitPace(limit, now);
+  if (!pace) return usageLevel(limit.usedPercent);
+  if (!pace.ahead) return "good";
+  return limit.usedPercent >= 200 * pace.elapsed ? "bad" : "warn";
+}
+
 /** A connected tool's ring, or null when it has no limit to draw. */
 export function trayRing(provider: ProviderUsage, now: number): TrayRing | null {
   if (provider.status && provider.status !== "connected") return null;
@@ -133,11 +147,9 @@ export function trayRing(provider: ProviderUsage, now: number): TrayRing | null 
   if (!ring) return null;
   const budget = dayBudget(ring, now);
   const pace = evenShare(ring, now);
-  const ahead = pace !== null && ring.usedPercent > pace;
   const blocked = blockedNow(provider, now);
-  const level = usageLevel(ring.usedPercent);
-  const tone: Tone = blocked ? "bad" : level === "good" && ahead ? "warn" : level;
-  const summary = summaryOf(ring, budget, pace, blocked, now);
+  const tone: Tone = blocked ? "bad" : paceTone(ring, now);
+  const summary = summaryOf(ring, budget, tone === "good" ? null : pace, blocked, now);
   const rest = provider.limits.filter((l) => l !== ring && !isMoney(l)).sort((a, b) => b.usedPercent - a.usedPercent);
   const others = rest.map((l) => `${l.label} ${pct(l.usedPercent)}`);
   const alert = !!blocked;
